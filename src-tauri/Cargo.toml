@@ -1,0 +1,23 @@
+[package]
+name = "hono"
+version = "0.0.1"
+description = "torrent chat client"
+authors = ["modestcoder"]
+edition = "2021"
+
+[lib]
+name = "hono_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0", features = ["tray-icon", "image-png"] }
+tauri-plugin-shell = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+tauri-plugin-fs = "2.0"
+tauri-plugin-sql = { version = "2.4.0", features = ["sqlite"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
