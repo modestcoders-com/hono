@@ -1,34 +1,90 @@
 # hono
 
-An Electron application with Vue
+Chat-Client für Usenet und Nostr. Tauri 2 (Rust) + Vue 3.
 
-## Recommended IDE Setup
+Zwei Transporte, eine Oberfläche:
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar)
+| Transport | Gruppen | Identität |
+|---|---|---|
+| Usenet (NNTP) | Newsgroups, Abo aus dem Server-Verzeichnis | Server-Login, Absender = Mail |
+| Nostr | eigene Gruppen über `h`-Tag, Gruppen-Metadaten als kind 30000 | Schlüsselpaar (npub/nsec), Relais-Liste |
 
-## Project Setup
+Persistenz lokal in SQLite. Nachrichten liegen nicht auf einem fremden Server.
 
-### Install
+## Stack
+
+| Teil | Technik |
+|---|---|
+| Shell | Tauri 2, eigenes Fenster mit runden Ecken, Tray-Icon |
+| Backend | Rust: SQLite (`rusqlite`), NNTP-Client, Nostr (secp256k1, tokio-tungstenite) |
+| Frontend | Vue 3 (Composition API), Vite 6, Photon-CSS, eigener Markdown-Renderer |
+| Persistenz | SQLite in `app_data_dir()/database/core.db`, Schema v4 mit Migration |
+
+## Entwicklung
 
 ```bash
-$ npm install
+npm install
+npm run tauri dev      # App mit Rust-Backend
+npm run dev            # nur Frontend im Browser (DB im Arbeitsspeicher)
 ```
 
-### Development
+Ein Debug-Build ohne `tauri dev` lädt `devUrl` und braucht den Vite-Server auf Port 5173.
+
+### Ohne Usenet-Zugang testen
+
+Ein lokaler Fake-Server beantwortet die Kommandos, die hono benutzt:
 
 ```bash
-$ npm run dev
+python3 internal-notes/dev/fake-nntp.py 1119
 ```
 
-### Build
+In den Einstellungen: Server `127.0.0.1`, Port `1119`, Verschlüsselung „Unverschlüsselt“,
+Benutzer und Passwort beliebig. Danach im Server-Verzeichnis `alt.hono.test` abonnieren.
+
+### Nostr ohne Netz testen
 
 ```bash
-# For windows
-$ npm run build:win
+# lokaler Relay im Speicher
+cd src-tauri
+cargo run --example dev_relay -- 7777
 
-# For macOS
-$ npm run build:mac
-
-# For Linux
-$ npm run build:linux
+# Profil vorbereiten (Identität, Relais, Gruppe) und einen fremden Beitrag schreiben
+cargo run --example seed_nostr -- /pfad/zu/core.db ws://127.0.0.1:7777
 ```
+
+In der App das Profil über `XDG_DATA_HOME` auf den Ordner zeigen lassen, damit die
+echte Datenbank unangetastet bleibt:
+
+```bash
+XDG_DATA_HOME=/tmp/hono-nostr ./src-tauri/target/debug/hono
+```
+
+Nur lesend gegen öffentliche Relais prüfen (veröffentlicht nichts):
+
+```bash
+cd src-tauri && cargo run --example relay_probe
+```
+
+### Tests
+
+```bash
+cd src-tauri && cargo test
+```
+
+## Build
+
+```bash
+npm run tauri build
+```
+
+## Struktur
+
+```
+src/renderer/          Vue-Frontend (Vite-Root)
+src-tauri/             Rust-Backend, Tauri-Config, DB-Kommandos
+internal-notes/        Arbeitsnotizen, Bestandsaufnahme, Usenet-Referenz
+```
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

@@ -1,21 +1,49 @@
+<script setup>
+import { onMounted, watch } from 'vue'
+import Avatar from '../../../Avatar.vue'
+import { loadContacts, openView, selectContact, session } from '../../../../stores/session.js'
+
+onMounted(loadContacts)
+watch(() => session.transport, loadContacts)
+watch(() => session.posts.length, loadContacts)
+</script>
+
 <template>
-    <ul class="list-group">
-      <li class="list-group-header">
-          <input class="form-control" type="text" placeholder="Search for someone" />
+  <div class="contacts-sidebar">
+    <div class="side-heading">Kontakte</div>
+
+    <div v-if="session.transport !== 'nostr'" class="empty-state pad">
+      <strong>Kontakte gehören zu Nostr</strong>
+      <p>Im Usenet ist der Absender eine Mailadresse, kein Profil.</p>
+      <button class="btn btn-default btn-mini" @click="openView('settings')">
+        Transport wechseln
+      </button>
+    </div>
+
+    <ul v-else class="list-group">
+      <li
+        v-for="contact in session.contacts"
+        :key="contact.address"
+        class="list-group-item contact-item"
+        :class="{ active: session.selectedContact?.address === contact.address }"
+        @click="selectContact(contact)"
+      >
+        <Avatar :src="contact.avatar" :size="32" :alt="contact.name || 'Kontakt'" />
+        <div class="media-body">
+          <strong>{{ contact.name || contact.address.slice(0, 12) }}</strong>
+          <p>{{ contact.is_self ? 'ich' : (contact.about || 'Nostr') }}</p>
+        </div>
       </li>
-      <li class="list-group-item">
-          <img class="img-circle media-object pull-left" src="../../../../assets/avatar/male.png" width="32" height="32" />
-          <div class="media-body">
-              <strong>User 1</strong>
-              <p>Lorem ipsum dolor sit amet.</p>
-          </div>
-      </li>
-      <li class="list-group-item">
-          <img class="img-circle media-object pull-left" src="../../../../assets/avatar/female.png" width="32" height="32" />
-          <div class="media-body">
-              <strong>User 2 </strong>
-              <p>Lorem ipsum dolor sit amet.</p>
-          </div>
+
+      <li v-if="!session.contacts.length" class="list-group-item empty-state">
+        <div class="media-body">
+          <strong>Noch keine Kontakte</strong>
+          <p>
+            Hier erscheinen nur Menschen, die in deinen Gruppen geschrieben haben.
+            Fremde Profile von öffentlichen Relais werden nicht übernommen.
+          </p>
+        </div>
       </li>
     </ul>
-  </template>
+  </div>
+</template>

@@ -1,34 +1,73 @@
 /**
- * DB-Provider für nooze
- * 
- * Nutzt SQLite (Tauri-Desktop-Kontext) via @tauri-apps/plugin-sql.
- * Fallback: In-Memory-Objekt für den Browser-Dev-Modus.
+ * Datenbank-Fassade für das Frontend.
+ *
+ * In der Desktop-App laufen alle Zugriffe über typisierte Tauri-Kommandos
+ * (Rust + SQLite). Im Browser-Entwicklungsmodus übernimmt MemoryDB.
+ * Beide Implementierungen haben dieselbe API.
  */
 
-let dbInstance = null
+import { invoke, isDesktop } from '../services/api.js'
 
-export async function getDB() {
-  if (dbInstance) return dbInstance
-
-  // Prüfen, ob Tauri-Kontext (withGlobalTauri: true setzt window.__TAURI__)
-  const isTauri = typeof window !== 'undefined' &&
-    window.__TAURI__ &&
-    window.__TAURI__.core &&
-    typeof window.__TAURI__.core.invoke === 'function'
-
-  if (isTauri) {
-    const { TauriDB } = await import('./tauri-db.js')
-    dbInstance = new TauriDB()
-    console.log('🔵 DB-Provider: Tauri-Kontext erkannt')
-  } else {
-    // Browser-Dev-Modus → In-Memory-Fallback
-    console.log('🟡 DB-Provider: Browser-Dev-Modus (kein Tauri-IPC)')
-    const { MemoryDB } = await import('./memory-db.js')
-    dbInstance = new MemoryDB()
-  }
-
-  await dbInstance.init()
-  return dbInstance
+const tauriDB = {
+  async getProfile() {
+    return invoke('db_get_profile')
+  },
+  async saveProfile(profile) {
+    return invoke('db_save_profile', { profile })
+  },
+  async getServer() {
+    return invoke('db_get_server')
+  },
+  async saveServer(server) {
+    return invoke('db_save_server', { server })
+  },
+  async listChannels() {
+    return invoke('db_list_channels', { includeUnsubscribed: false })
+  },
+  async subscribeChannel(name, displayName = null, description = null, transport = 'nntp') {
+    return invoke('db_subscribe_channel', { name, displayName, description, transport })
+  },
+  async unsubscribeChannel(id) {
+    return invoke('db_unsubscribe_channel', { id })
+  },
+  async listPosts(channelId) {
+    return invoke('db_list_posts', { channelId })
+  },
+  async listRelays() {
+    return invoke('db_list_relays')
+  },
+  async addRelay(url) {
+    return invoke('db_add_relay', { url })
+  },
+  async removeRelay(id) {
+    return invoke('db_remove_relay', { id })
+  },
+  async setRelayEnabled(id, canRead, canWrite) {
+    return invoke('db_set_relay_enabled', { id, canRead, canWrite })
+  },
+  async listBlocked() {
+    return invoke('db_list_blocked')
+  },
+  async blockGroup(pattern) {
+    return invoke('db_block_group', { pattern })
+  },
+  async unblockGroup(pattern) {
+    return invoke('db_unblock_group', { pattern })
+  },
 }
 
-export default { getDB }
+let instance = null
+
+export async function getDB() {
+  if (instance) return instance
+  if (isDesktop) {
+    instance = tauriDB
+  } else {
+    const { MemoryDB } = await import('./memory-db.js')
+    console.info('🔧 Kein Tauri-Kontext: Datenbank läuft im Arbeitsspeicher')
+    instance = new MemoryDB()
+  }
+  return instance
+}
+
+export { isDesktop }

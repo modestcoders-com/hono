@@ -1,6 +1,6 @@
 {
   "productName": "hono",
-  "version": "0.0.1",
+  "version": "0.4.0",
   "identifier": "eu.modestcoder.hono",
   "bundle": {
     "active": true,
@@ -18,29 +18,19 @@
         "label": "main",
         "title": "hono",
         "width": 1024,
-        "height": 560,
-        "minWidth": 1024,
+        "height": 600,
+        "minWidth": 900,
         "minHeight": 480,
         "resizable": true,
         "transparent": true,
         "decorations": false,
         "acceptFirstMouse": true,
-        "shadow": false
+        "shadow": false,
+        "center": true
       }
     ],
     "security": {
-      "csp": null,
-      "capabilities": [
-        {
-          "identifier": "draggable-window",
-          "windows": [
-            "*"
-          ],
-          "permissions": [
-            "core:window:allow-start-dragging"
-          ]
-        }
-      ]
+      "csp": null
     }
   },
   "build": {

@@ -1,103 +1,115 @@
 /**
- * MemoryDB: In-Memory-Fallback für den Browser-Dev-Modus
- * 
- * Gleiche API wie TauriDB, aber alles im RAM.
- * Daten gehen beim Neuladen verloren - nur zum Testen!
+ * MemoryDB: Ersatz für die SQLite-Schicht im Browser-Entwicklungsmodus.
+ * Gleiche API wie die Tauri-Kommandos, Daten liegen nur im Arbeitsspeicher.
  */
 
 export class MemoryDB {
   constructor() {
-    this.data = {
-      user: null,
-      settings: null,
-      channels: [{ id: 1, name: 'general', displayName: 'General' }],
-      contacts: [],
-      posts: {},
-      replies: {}
+    this.profile = { alias: '', mail: '', avatar: '' }
+    this.server = null
+    this.channels = []
+    this.posts = new Map()
+    this.relays = []
+    this.blocked = []
+    this.nextChannelId = 1
+    this.nextPostId = 1
+    this.nextRelayId = 1
+  }
+
+  async getProfile() {
+    return { ...this.profile }
+  }
+
+  async saveProfile(profile) {
+    this.profile = { ...this.profile, ...profile }
+  }
+
+  async getServer() {
+    return this.server
+      ? { ...this.server, has_password: !!this.server.password }
+      : null
+  }
+
+  async saveServer(server) {
+    const existing = this.server || {}
+    this.server = {
+      ...server,
+      password: server.password || existing.password || null,
     }
   }
 
-  async init() {
-    console.log('📝 Memory-DB initialisiert (Browser-Dev-Modus)')
-    return true
+  async listChannels() {
+    return this.channels.filter(c => c.subscribed)
   }
 
-  // === User ===
-  async getUser() {
-    return this.data.user
+  async subscribeChannel(name, displayName = null, description = null, transport = 'nntp') {
+    const existing = this.channels.find(c => c.name === name)
+    if (existing) {
+      existing.subscribed = true
+      if (displayName) existing.display_name = displayName
+      if (description) existing.description = description
+      return { ...existing }
+    }
+    const channel = {
+      id: this.nextChannelId++,
+      name,
+      display_name: displayName || name,
+      description: description || '',
+      subscribed: true,
+      last_article: 0,
+      transport,
+    }
+    this.channels.push(channel)
+    return { ...channel }
   }
 
-  async saveUser(data) {
-    this.data.user = { ...this.data.user, ...data, id: 1 }
+  async unsubscribeChannel(id) {
+    const channel = this.channels.find(c => c.id === id)
+    if (channel) channel.subscribed = false
   }
 
-  // === Channels ===
-  async getChannels() {
-    return this.data.channels
+  async listPosts(channelId) {
+    return [...(this.posts.get(channelId) || [])]
   }
 
-  async addChannel(name, displayName) {
-    if (!this.data.channels.find(c => c.name === name)) {
-      this.data.channels.push({ id: this.data.channels.length + 1, name, displayName: displayName || name })
+  async listRelays() {
+    return this.relays.map(relay => ({ ...relay }))
+  }
+
+  async addRelay(url) {
+    const normalized = url.includes('://') ? url : `wss://${url}`
+    const existing = this.relays.find(relay => relay.url === normalized)
+    if (existing) return { ...existing }
+    const relay = { id: this.nextRelayId++, url: normalized, can_read: true, can_write: true }
+    this.relays.push(relay)
+    return { ...relay }
+  }
+
+  async removeRelay(id) {
+    this.relays = this.relays.filter(relay => relay.id !== id)
+  }
+
+  async setRelayEnabled(id, canRead, canWrite) {
+    const relay = this.relays.find(entry => entry.id === id)
+    if (relay) {
+      relay.can_read = canRead
+      relay.can_write = canWrite
     }
   }
 
-  // === Contacts ===
-  async getContacts() {
-    return this.data.contacts
+  async listBlocked() {
+    return [...this.blocked]
   }
 
-  async getContact(hostId) {
-    return this.data.contacts.find(c => c.hostId === hostId) || null
+  async blockGroup(pattern) {
+    const value = pattern.trim()
+    if (value && !this.blocked.includes(value)) this.blocked.push(value)
   }
 
-  async saveContact(data) {
-    const existing = this.data.contacts.findIndex(c => c.hostId === data.hostId)
-    if (existing >= 0) {
-      this.data.contacts[existing] = { ...this.data.contacts[existing], ...data }
-    } else {
-      this.data.contacts.push({ ...data, id: this.data.contacts.length + 1 })
-    }
+  async unblockGroup(pattern) {
+    this.blocked = this.blocked.filter(entry => entry !== pattern)
   }
 
-  async blockContact(hostId, blocked = true) {
-    const contact = this.data.contacts.find(c => c.hostId === hostId)
-    if (contact) contact.isBlocked = blocked ? 1 : 0
-  }
-
-  async deleteContact(hostId) {
-    this.data.contacts = this.data.contacts.filter(c => c.hostId !== hostId)
-  }
-
-  // === Posts ===
-  async getPosts(channel = 'general') {
-    return (this.data.posts[channel] || []).sort((a, b) => new Date(b.date) - new Date(a.date))
-  }
-
-  async addPost(channel, data) {
-    if (!this.data.posts[channel]) this.data.posts[channel] = []
-    const post = { ...data, id: this.data.posts[channel].length + 1, replies: [] }
-    this.data.posts[channel].push(post)
-  }
-
-  // === Replies ===
-  async getReplies(channel, postId) {
-    return (this.data.replies[channel] || []).filter(r => r.postId === postId)
-  }
-
-  async addReply(channel, data) {
-    if (!this.data.replies[channel]) this.data.replies[channel] = []
-    this.data.replies[channel].push(data)
-  }
-
-  // === Settings ===
-  async getSettings() {
-    return this.data.settings
-  }
-
-  async saveSettings(data) {
-    this.data.settings = { ...this.data.settings, ...data, id: 1 }
-  }
 }
 
 export default MemoryDB

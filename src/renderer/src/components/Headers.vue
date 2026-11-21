@@ -1,21 +1,13 @@
 <script setup>
-  import Quickmenu from './subs/headers/Quickmenu.vue';
-  import Center from './subs/headers/CenterContent.vue';
-
-  const emit = defineEmits(['setView']);
-
-  function onSetView(view) {
-    emit('setView', view);
-  }
+import Quickmenu from './subs/headers/Quickmenu.vue'
+import Tabs from './subs/headers/Tabs.vue'
 </script>
 
 <template>
-  <div class="toolbar toolbar-header">
     <div class="toolbar-actions">
       <div class="pane-group">
-        <Quickmenu @setView="onSetView" />
-        <Center />
+        <Quickmenu />
+        <Tabs />
       </div>
     </div>
-  </div>
 </template>

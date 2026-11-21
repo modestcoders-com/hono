@@ -1,15 +1,14 @@
 <script setup>
-  import Contacts from './sidebars/Contacts.vue';
-  import Profile from './sidebars/Profile.vue';
-  import Groups from './sidebars/Groups.vue';
-
-  const props = defineProps({
-    activeView: { type: String, default: 'profile' }
-  });
+import HomeSidebar from './sidebars/HomeSidebar.vue'
+import Contacts from './sidebars/Contacts.vue'
+import Groups from './sidebars/Groups.vue'
+import SettingsNav from './sidebars/SettingsNav.vue'
+import { session } from '../../../stores/session.js'
 </script>
 
 <template>
-    <Profile v-if="activeView === 'profile' || activeView === 'home'" />
-    <Contacts v-if="activeView === 'contacts'" />
-    <Groups v-if="activeView === 'groups'" />
+  <HomeSidebar v-if="session.view === 'home'" />
+  <Contacts v-else-if="session.view === 'contacts'" />
+  <SettingsNav v-else-if="session.view === 'settings'" />
+  <Groups v-else />
 </template>

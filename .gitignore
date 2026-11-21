@@ -1,4 +1,18 @@
 node_modules/
 dist/
+out/
+
+# Rust / Tauri Build-Artefakte
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Lokale Umgebung
 .env
 .env.local
+.env.*.local
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.log
+*.swp

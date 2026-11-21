@@ -1,44 +1,57 @@
 <script setup>
-import { ref } from "vue";
-import Content from "./components/Main.vue";
-import Headers from "./components/Headers.vue";
-import Footers from "./components/Footers.vue";
+import { onMounted, onUnmounted, ref } from 'vue'
+import Main from './components/Main.vue'
+import Footers from './components/Footers.vue'
+import { init, session } from './stores/session.js'
+import { isDesktop } from './services/api.js'
 
-const sidebarView = ref("home");
+const maximized = ref(false)
+let appWindow = null
+let unlistenResize = null
 
-function onSetView(view) {
-  sidebarView.value = view;
+onMounted(async () => {
+  init()
+  if (!isDesktop) return
+
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  appWindow = getCurrentWindow()
+  maximized.value = await appWindow.isMaximized()
+  unlistenResize = await appWindow.onResized(async () => {
+    maximized.value = await appWindow.isMaximized()
+  })
+})
+
+onUnmounted(() => {
+  if (unlistenResize) unlistenResize()
+})
+
+async function minimize() {
+  if (appWindow) await appWindow.minimize()
 }
 
-function onContactClick(contact) {
-  console.log("Contact clicked:", contact);
-  // TODO: PM-Fenster öffnen oder Kontaktliste anzeigen
+async function toggleMaximize() {
+  if (appWindow) await appWindow.toggleMaximize()
+}
+
+async function closeApp() {
+  if (appWindow) await appWindow.close()
 }
 </script>
 
 <template>
-  <div data-tauri-drag-region class="custom-titlebar">
-    <div>
-      <button @click="showMenu" class="control-btn">
-        <span class="menu-btn">㊂</span>
-      </button>
-    </div>
-    <div class="title">hono</div>
-    <div class="custom-controls">
-      <button @click="minimizeWindow" class="control-btn">
-        <span class="big yellow">●</span>
-      </button>
-      <button @click="toggleMaximize" class="control-btn">
-        <span class="big green">●</span>
-      </button>
-      <button @click="closeWindow" class="control-btn close">
-        <span class="big red">●</span>
-      </button>
-    </div>
-  </div>
-  <div class="page-content">
-    <Headers @setView="onSetView" />
-    <Content :activeView="sidebarView" @contactClick="onContactClick" />
+  <div class="app-container" :class="{ 'is-disconnected': !session.connection.connected }">
+    <header class="titlebar" @dblclick="toggleMaximize" data-tauri-drag-region>
+      <div class="window-controls float-right">
+        <button class="window-dot dot-min" title="Minimieren" @click.stop="minimize()" />
+        <button
+          class="window-dot dot-max"
+          :title="maximized ? 'Wiederherstellen' : 'Maximieren'"
+          @click.stop="toggleMaximize"
+        />
+        <button class="window-dot dot-close" title="Beenden" @click.stop="closeApp()" />
+      </div>
+    </header>
+    <Main />
     <Footers />
   </div>
 </template>
