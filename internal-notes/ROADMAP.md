@@ -18,8 +18,8 @@ Stand: 2026-11-15
 - [x] `.gitignore` erweitern
 - [x] Tote npm-Abhängigkeiten entfernen (webtorrent, sqlite3, jquery, idb, bcryptjs …)
 - [x] `LICENSE` (MIT) + `README.md` auf Tauri umschreiben
-- [ ] Alten Git-Ballast endgültig entfernen (`target/` steckt noch in der Historie)
-- [ ] Commit des Stands (erst nach deinem Test)
+- [x] Alten Git-Ballast entfernt: Historie von `target/` befreit, .git 2,2 GB → 2,5 MB
+- [x] Commits und Push (gitea und GitHub `origin`, privat)
 
 ## Phase 1 — Fundament
 

@@ -658,3 +658,22 @@ Echtes Fenster: deutsche Oberfläche startet, keine Fehler im Log.
   ohne CJK-Schrift kann es anders aussehen.
 - Rust-Fehlertexte (38 Stellen) sind weiterhin deutsch; sie erscheinen in der
   Statuszeile bei Fehlern. Zweite Stufe: Fehlercodes statt Texte.
+
+## 2026-11-22 — Historie bereinigt, beide Remotes aktuell
+
+Der Push nach GitHub hing an 2,14 GB: der erste Commit trug `src-tauri/target/`
+(805 MB `libhono_lib.a`, zwei ~250-MB-Binaries). Gitea hatte den Ballast schon.
+
+Vorgehen (auf Wunsch des Nutzers, Option A):
+1. Sicherung: `~/backups/hono-history-20261122-1708.bundle` (2,2 GB, `git bundle verify` ok)
+2. Zwei verlinkte Kilo-Arbeitsverzeichnisse entfernt — beide sauber, detached, keine Änderungen;
+   ihre HEADs hätten die alten Objekte am Leben gehalten
+3. `git filter-branch --index-filter 'git rm -r --cached --ignore-unmatch src-tauri/target out dist' -- --all`
+4. `refs/original` gelöscht, Reflog abgelaufen, `git gc --prune=now`
+
+Ergebnis: `.git` **2,2 GB → 2,5 MB**, sechs Commits neu geschrieben
+(`2d0c7cc1` … `096fe338`), Arbeitsverzeichnis sauber, 53 Tests und Build grün.
+`src-tauri/target/` liegt weiter lokal als Build-Cache und ist ignoriert.
+
+Beide Remotes stehen auf `096fe338`: gitea (force) und GitHub `origin` (neu angelegt,
+privat). Die alten hashes existieren nur noch im Bundle.
