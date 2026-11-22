@@ -595,3 +595,20 @@ kein Konflikt.
 Mechanisch prüfbar (Skript): vollständige Schlüssel, keine zusätzlichen, keine leeren
 Werte, Platzhalter wie `{count}` erhalten, gültiges JSON.
 Nicht prüfbar: Ton, Terminologie, russische Pluralformen. Das sehe ich selbst durch.
+
+## 2026-11-22 — Erster Commit und Push
+
+Endlich committet und gepusht, nachdem der Nutzer getestet und die gefundenen Fehler
+behoben waren. Ziel: `gitea` (http://192.168.0.40/modest/HONO), Branch `master`.
+
+- `ba56c0ca` Aufräumen: Build-Artefakte und Altstand aus dem Repo entfernen
+- `6997ed9b` Usenet in Rust, Nostr als zweiter Transport, Oberfläche neu
+- Vorher: 53 Tests grün, `vite build` grün, Arbeitsverzeichnis danach sauber
+- Der Stand vor diesem Commit ist `93748754` (falls verglichen werden soll)
+
+**Offen: 2,2 GB `.git`.** Der erste Commit enthält die 12.619
+`src-tauri/target/`-Dateien. Sie sind jetzt aus dem Index, stecken aber weiter in
+der Historie — lokal und auf dem Remote (`size-pack: 2.14 GiB`). Ein Aufräumen
+bedeutet `git filter-repo` (nicht installiert) und einen Force-Push, also ein
+Umschreiben der Historie auf dem Server. Das braucht die Zustimmung des Nutzers.
+Bis dahin: Klonen dauert, und der Server-Platz bleibt belegt.

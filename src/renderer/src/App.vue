@@ -36,11 +36,19 @@ async function toggleMaximize() {
 async function closeApp() {
   if (appWindow) await appWindow.close()
 }
+
+async function showpopupmenu() {
+  alert("working!")
+}
 </script>
 
 <template>
   <div class="app-container" :class="{ 'is-disconnected': !session.connection.connected }">
     <header class="titlebar" @dblclick="toggleMaximize" data-tauri-drag-region>
+      <div class="appabout">
+        <div class="hamburgermenu" @click.stop="showpopupmenu()">☰</div>
+        <div class="title">hono</div>
+      </div>
       <div class="window-controls float-right">
         <button class="window-dot dot-min" title="Minimieren" @click.stop="minimize()" />
         <button

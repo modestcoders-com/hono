@@ -40,6 +40,7 @@
 
   --hono-border: #363636;
   --hono-border-strong: #484848;
+  --hono-btn-active: #ffffff2d;
 
   --hono-text: #f2f2f2;
   --hono-muted: #9a9a9a;
@@ -85,6 +86,22 @@ body,
   background: transparent;
 }
 
+.appabout {
+  display: flex;
+  flex-direction: row;
+  padding: 5px 10px;
+}
+
+.appabout .hamburgermenu {
+  color: var(--hono-muted);
+}
+
+.appabout .title {
+  color: var(--hono-muted);
+  margin-left: 10px;
+  font-weight: bold;
+}
+
 .app-container {
   position: relative;
   display: flex;
@@ -104,7 +121,8 @@ body,
 .titlebar {
   flex: none;
   display: flex;
-  align-items: stretch;
+  flex-direction: row;
+  justify-content: space-between;
   height: 26px;
   background-color: var(--hono-bg-soft);
   border-bottom: 1px solid var(--hono-border-strong);
@@ -159,36 +177,99 @@ body,
 }
 
 .window-dot {
-  width: 13px;
-  height: 13px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   padding: 0;
-  border: none;
+  border: 1px solid var(--hono-bg-soft);
   border-radius: 50%;
   cursor: pointer;
-  transition: filter 0.12s ease;
+  background: var(--hono-btn-active); 
+  transition: background-color 0.12s ease;
 }
 
-.window-dot:hover {
-  filter: brightness(1.25);
+.window-dot::after {
+  line-height: 1;
+  font-size: 11px;
+  color: #fff;
 }
 
-.window-dot:active {
-  filter: brightness(0.85);
+.dot-close:hover {
+  background: #b14742;
 }
 
-.dot-close {
-  background: #eb5f57;
+.dot-close:hover::after {
+  content: "✕";
+  transform: translateY(2px);
 }
 
-.dot-min {
-  background: #f5c541;
+.dot-min:hover {
+  background: #bf9a33;
 }
 
-.dot-max {
-  background: #61c554;
+.dot-min:hover::after {
+  content: "−";
 }
 
-/* Photon positioniert .window absolut; hier wird es zum Flex-Kind. */
+.dot-max:hover {
+  background: #59b74d;
+}
+
+.dot-max:hover::after {
+  content: "▢";
+}
+
+.input-group {
+  display: flex;
+  align-items: stretch;
+  border-radius: 8px;
+  border: 1px solid var(--hono-border-strong);
+  background: var(--hono-bg-elevated);
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.input-group .composer-shell {
+  flex: 1;
+  background: transparent;
+  color: var(--hono-text);
+  padding: 3px 6px;
+  resize: none;
+  font-family: inherit;
+  border-radius: 8px 0 0 8px;
+}
+
+.input-group .composer-shell textarea {
+  display: flex;
+  align-items: stretch;
+  border: none;
+  outline: none;
+  padding: 6px 12px;
+  resize: none;
+  width: 100%;
+}
+
+.input-group .sendButton {
+  border: none;
+  border-left: 1px solid var(--hono-border-strong);
+  border-radius: 0;
+  height: 100%;
+  background-color: var(--hono-accent);
+  color: var(--hono-accent-text);
+  padding: 0 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.input-group button:hover {
+  filter: brightness(1.08);
+}
+
 .app-container > .window {
   position: relative;
   inset: auto;
@@ -253,6 +334,57 @@ body,
   border-right: 1px solid var(--hono-border-strong);
 }
 
+.quickinput {
+  display: flex;
+  flex-direction: column;
+  flex: 0;
+  width: auto;
+}
+
+.quickinput-group {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--hono-border-strong);
+  border-radius: 8px;
+  background-color: var(--hono-bg-soft);
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+  width: 96%;
+  margin: 1% 2%;
+}
+
+.quickinput-group:focus-within {
+  border-color: var(--hono-accent);
+}
+
+.quickinput-group textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--hono-text);
+  padding: 10px 12px;
+  resize: none;
+  font-family: inherit;
+}
+
+.quickinput-group button {
+  border: none;
+  border-left: 1px solid var(--hono-border-strong);
+  border-radius: 0;
+  background-color: var(--hono-accent);
+  color: var(--hono-accent-text);
+  padding: 0 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quickinput-group button:hover {
+  filter: brightness(1.08);
+}
+
 .quickmenu {
   display: flex;
   gap: 2px;
@@ -261,6 +393,36 @@ body,
 .quickmenu .btn {
   padding: 4px 9px;
   border-radius: 3px;
+}
+
+.quickmessages {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 96%;
+  margin: 0 2%;
+  background-color: var(--hono-bg-soft);
+  border: 1px solid var(--hono-border);
+  border-radius: 8px;
+  overflow-y: auto;
+  white-space: nowrap;
+}
+
+.quickposts {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.quickprofile {
+  display: flex;
+  flex-direction: row;
+  flex: 0;
+  justify-content: space-around;
+  height: auto;
+  background-color: var(--hono-avatar-bg);
+  padding: 20px 0 10px 0;
 }
 
 .tabs-pane {
@@ -395,18 +557,16 @@ body,
   padding: 0;
 }
 
-.profile-sidebar .list-group-item {
-  white-space: normal;
-}
-
 .profile-avatar-item {
   display: flex;
   justify-content: center;
-  padding: 16px 10px;
+  height: auto;
+  width: auto;
 }
 
 .profile-fields p {
-  margin: 2px 0 0;
+  display: flex;
+  flex-direction: column;
   font-size: 11px;
   color: var(--hono-muted);
   overflow: hidden;
@@ -844,10 +1004,6 @@ body,
   overflow: hidden;
 }
 
-.composer-shell:focus-within {
-  border-color: var(--hono-accent);
-}
-
 .composer-reply {
   display: flex;
   align-items: center;
@@ -1178,6 +1334,103 @@ body,
   font-size: 10px;
   color: var(--hono-muted);
   word-break: break-all;
+}
+
+/* ------------------------------------------------------------ Formularelemente
+
+   Eingaben waren ungestylte Browser-Standards (2px inset, eckig, weiß) und
+   sahen beim Bearbeiten anders aus als der Rest. Hier gilt eine Form für alle
+   Felder; der Fokus ändert nur die Farbe, nicht die Größe. Komponenten mit
+   eigener Form (.input-group, .quickinput-group) überschreiben das gezielt. */
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='url'],
+input[type='tel'],
+select,
+textarea {
+  padding: 5px 8px;
+  border: 1px solid var(--hono-border-strong);
+  border-radius: 6px;
+  background-color: var(--hono-bg-elevated);
+  color: var(--hono-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+select {
+  /* Pfeil zurückholen, nachdem appearance entfernt wurde. */
+  padding-right: 24px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 11px top 52%, right 6px top 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+
+/* Spezifität bewusst hoch: die Dunkel-Regeln weiter unten
+   (:root[data-theme='dark'] input[type='text']) setzen sonst die Rahmenfarbe.
+   Photon setzt outline und box-shadow mit !important auf none, deshalb ist die
+   Rahmenfarbe der einzige Fokushinweis. */
+:root[data-theme] input[type='text']:focus,
+:root[data-theme] input[type='email']:focus,
+:root[data-theme] input[type='password']:focus,
+:root[data-theme] input[type='number']:focus,
+:root[data-theme] input[type='search']:focus,
+:root[data-theme] input[type='url']:focus,
+:root[data-theme] input[type='tel']:focus,
+:root[data-theme] select:focus,
+:root[data-theme] textarea:focus {
+  border-color: var(--hono-accent);
+  background-color: var(--hono-bg-elevated);
+  font-weight: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--hono-muted);
+}
+
+input[type='text']:disabled,
+input[type='email']:disabled,
+input[type='password']:disabled,
+input[type='number']:disabled,
+input[type='search']:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Komponenten mit eigener Form behalten sie. */
+.input-group textarea,
+.quickinput-group textarea,
+.post-textarea,
+.personal-textarea,
+.settings-secret-input {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 10px 12px;
+}
+
+.input-group textarea:focus,
+.quickinput-group textarea:focus,
+.post-textarea:focus,
+.personal-textarea:focus {
+  border: none;
+  box-shadow: none;
 }
 
 /* ------------------------------------------------------------ Photon dunkel */
@@ -1558,7 +1811,7 @@ body,
 
 .personal-composer {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 6px;
   padding: 0 10px 12px;
 }

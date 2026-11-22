@@ -85,7 +85,7 @@ function onEnter(event) {
 </script>
 
 <template>
-  <div class="composer">
+  <div class="input-group">
     <div class="composer-shell">
       <div v-if="session.replyTo" class="composer-reply">
         <span class="icon icon-reply" />
@@ -115,7 +115,6 @@ function onEnter(event) {
       <textarea
         ref="textarea"
         v-model="text"
-        class="post-textarea"
         rows="2"
         :placeholder="activeChannel
           ? `Nachricht an ${activeChannel.display_name} …`
@@ -132,17 +131,17 @@ function onEnter(event) {
           {{ showTools ? 'Formatierung ausblenden' : 'Formatierung einblenden' }}
         </button>
         <span class="composer-hint-text">Enter sendet · Shift+Enter neue Zeile</span>
-        <button
-          type="button"
-          class="sendButton"
-          :class="{ 'sendButton-armed': focused && canSend }"
-          :disabled="!canSend"
-          title="Senden (Enter)"
-          @click="send"
-        >
-          <span class="icon icon-paper-plane" />
-        </button>
       </div>
     </div>
+    <button
+        type="button"
+        class="sendButton"
+        :class="{ 'sendButton-armed': focused && canSend }"
+        :disabled="!canSend"
+        title="Senden (Enter)"
+        @click="send"
+      >
+        <span class="icon icon-paper-plane" />
+      </button>
   </div>
 </template>
