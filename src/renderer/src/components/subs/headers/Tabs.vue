@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { openView, selectChannel, session, unsubscribe } from '../../../stores/session.js'
 
 function close(event, channel) {
@@ -30,7 +31,7 @@ function close(event, channel) {
         Keine Gruppe abonniert
       </div>
 
-      <div class="tab-item tab-item-fixed" title="Gruppe hinzufügen" @click="openView('groups')">
+      <div class="tab-item tab-item-fixed" :title="t('groups.newGroup')" @click="openView('groups')">
         <span class="icon icon-plus" />
       </div>
     </div>

@@ -18,6 +18,7 @@ Persistenz lokal in SQLite. Nachrichten liegen nicht auf einem fremden Server.
 | Shell | Tauri 2, eigenes Fenster mit runden Ecken, Tray-Icon |
 | Backend | Rust: SQLite (`rusqlite`), NNTP-Client, Nostr (secp256k1, tokio-tungstenite) |
 | Frontend | Vue 3 (Composition API), Vite 6, Photon-CSS, eigener Markdown-Renderer |
+| Sprachen | Deutsch, Englisch, Französisch, Russisch, Spanisch, Chinesisch (vereinfacht) |
 | Persistenz | SQLite in `app_data_dir()/database/core.db`, Schema v4 mit Migration |
 
 ## Entwicklung
@@ -69,7 +70,21 @@ cd src-tauri && cargo run --example relay_probe
 
 ```bash
 cd src-tauri && cargo test
+node internal-notes/dev/check-locales.mjs   # Übersetzungen prüfen
 ```
+
+### Übersetzungen
+
+Texte liegen in `src/renderer/src/i18n/locales/`. Quelle ist `de.json`; fehlt ein
+Schlüssel in einer anderen Sprache, erscheint der deutsche Text. Neue Texte also
+immer zuerst in `de.json` ergänzen, dann in die übrigen fünf Dateien.
+
+```bash
+node internal-notes/dev/check-locales.mjs
+```
+
+Meldet fehlende oder zusätzliche Schlüssel, leere Werte, verlorene Platzhalter
+(`{count}`, `{channel}` …) und fehlende Pluralformen der jeweiligen Sprache.
 
 ## Build
 

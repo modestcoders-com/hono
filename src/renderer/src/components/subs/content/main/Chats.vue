@@ -2,6 +2,7 @@
 import Avatar from '../../../Avatar.vue'
 import MarkdownText from '../../../MarkdownText.vue'
 import { onMounted, ref, watch } from 'vue'
+import { formatShort, t, tn } from '../../../../i18n/index.js'
 import {
   activeChannel,
   loadForeignReactions,
@@ -56,18 +57,6 @@ function showPicker(post) {
 onMounted(loadReactions)
 watch(() => session.posts.map(p => p.id).join(','), loadReactions)
 
-function dateLabel(value) {
-  if (!value) return ''
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 function reply(post) {
   setReplyTo(post)
 }
@@ -77,48 +66,42 @@ function reply(post) {
   <div class="chats">
     <div class="chats-header">
       <div class="chats-title">
-        <strong>{{ activeChannel ? activeChannel.display_name : 'Keine Gruppe' }}</strong>
+        <strong>{{ activeChannel ? activeChannel.display_name : t('chats.noGroup') }}</strong>
         <span v-if="activeChannel" class="text-muted">{{ activeChannel.name }}</span>
       </div>
       <div class="chats-actions">
         <span v-if="session.posts.length" class="text-muted post-count">
-          {{ session.posts.length }} Beiträge
+          {{ tn('chats.posts', session.posts.length) }}
         </span>
         <button
           class="btn btn-default btn-mini"
           :disabled="session.busy || !activeChannel"
-          title="Neue Beiträge laden"
+          :title="t('chats.syncHint')"
           @click="sync()"
         >
           <span class="icon icon-arrows-ccw" />
-          {{ activeChannel && activeChannel.transport === 'nostr' ? 'Abos erneuern' : 'Synchronisieren' }}
+          {{ activeChannel && activeChannel.transport === 'nostr' ? t('chats.renew') : t('chats.sync') }}
         </button>
       </div>
     </div>
 
     <div v-if="!activeChannel" class="chats-empty">
       <p class="icon icon-chat big-icon" />
-      <strong>Keine Gruppe ausgewählt</strong>
-      <p>Abonniere im Gruppen-Menü eine Newsgroup, um Beiträge zu sehen.</p>
+      <strong>{{ t('chats.noChannelTitle') }}</strong>
+      <p>{{ t('chats.noChannelText') }}</p>
       <button class="btn btn-primary" @click="openView('groups')">
-        <span class="icon icon-plus" /> Gruppe wählen
+        <span class="icon icon-plus" /> {{ t('chats.pickGroup') }}
       </button>
     </div>
 
     <div v-else-if="!session.posts.length" class="chats-empty">
       <p class="icon icon-newspaper big-icon" />
-      <strong>Noch keine Beiträge gespeichert</strong>
-      <p v-if="activeChannel.transport === 'nostr'">
-        Die Relais liefern nur, was sie gespeichert haben. Neue Beiträge treffen
-        automatisch ein, sobald jemand in dieser Gruppe schreibt.
-      </p>
-      <p v-else>
-        Diese Gruppe liegt lokal noch nicht vor. Mit „Synchronisieren“ werden die
-        neuesten Artikel vom Server geladen.
-      </p>
+      <strong>{{ t('chats.noPostsTitle') }}</strong>
+      <p v-if="activeChannel.transport === 'nostr'">{{ t('chats.noPostsNostr') }}</p>
+      <p v-else>{{ t('chats.noPostsUsenet') }}</p>
       <button class="btn btn-primary" :disabled="session.busy" @click="sync()">
         <span class="icon icon-arrows-ccw" />
-        {{ activeChannel.transport === 'nostr' ? 'Abos erneuern' : 'Jetzt synchronisieren' }}
+        {{ activeChannel.transport === 'nostr' ? t('chats.renew') : t('chats.renewNow') }}
       </button>
     </div>
 
@@ -133,22 +116,23 @@ function reply(post) {
         <Avatar
           :src="post.is_own ? session.profile.avatar : ''"
           :size="40"
-          :alt="post.author || 'Beitrag'"
+          :alt="post.author || t('chats.authorAlt')"
           class="post-avatar"
         />
         <div class="post-body">
           <div class="post-meta">
-            <strong>{{ post.author || 'Unbekannt' }}</strong>
+            <strong>{{ post.author || t('chats.unknown') }}</strong>
             <span
               v-if="post.author_address && !post.author_address.startsWith(post.author)"
               class="text-muted"
             >{{ post.author_address }}</span>
-            <span class="post-date">{{ dateLabel(post.date) }}</span>
+            <span class="post-date">{{ formatShort(post.date) }}</span>
             <span v-if="post.article_number" class="post-number">#{{ post.article_number }}</span>
           </div>
 
           <div v-if="parent" class="post-parent">
-            <span class="icon icon-reply" /> Antwort auf „{{ parent.subject || parent.author }}“
+            <span class="icon icon-reply" />
+            {{ t('chats.answerTo', { subject: parent.subject || parent.author }) }}
           </div>
 
           <h6 v-if="post.subject && !post.subject.startsWith('Re:')" class="post-subject">
@@ -156,19 +140,19 @@ function reply(post) {
           </h6>
 
           <MarkdownText v-if="post.body" :text="post.body" class="post-text" />
-          <p v-else class="post-text text-muted">(nur Kopfzeilen geladen)</p>
+          <p v-else class="post-text text-muted">{{ t('chats.headersOnly') }}</p>
 
           <div class="post-actions">
             <button class="btn btn-mini" @click="reply(post)">
-              <span class="icon icon-reply" /> Antworten
+              <span class="icon icon-reply" /> {{ t('chats.reply') }}
             </button>
             <button
               v-if="session.transport === 'nostr'"
               class="btn btn-mini"
-              title="Reagieren"
+              :title="t('chats.react')"
               @click="showPicker(post)"
             >
-              <span class="icon icon-heart-empty" /> Reagieren
+              <span class="icon icon-heart-empty" /> {{ t('chats.react') }}
             </button>
           </div>
 

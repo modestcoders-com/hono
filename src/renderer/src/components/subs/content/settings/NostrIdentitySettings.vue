@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { errorText } from '../../../../services/api.js'
+import { t } from '../../../../i18n/index.js'
 import {
   copyText,
   exportIdentity,
@@ -20,7 +21,7 @@ async function createIdentity() {
   try {
     const result = await generateIdentity()
     secretShown.value = result.nsec
-    notify('Identität erzeugt – sichere den geheimen Schlüssel')
+    notify(t('toast.identityCreated'))
   } catch (error) {
     fail(errorText(error))
   }
@@ -33,7 +34,7 @@ async function doImport() {
     const npub = await importIdentity(secretInput.value.trim())
     secretInput.value = ''
     showImport.value = false
-    notify(`Schlüssel importiert: ${npub.slice(0, 16)}…`)
+    notify(t('toast.keyImported', { npub: `${npub.slice(0, 16)}…` }))
   } catch (error) {
     fail(errorText(error))
   } finally {
@@ -51,68 +52,58 @@ async function revealSecret() {
 
 async function copy(value) {
   await copyText(value)
-  notify('Kopiert')
+  notify(t('toast.copied'))
 }
 </script>
 
 <template>
   <section class="settings-block">
-    <h4>Nostr-Identität</h4>
-    <p class="settings-note">
-      Bei Nostr gehörte der Account nie einem Server: der öffentliche Schlüssel ist
-      deine Adresse, der geheime Schlüssel unterschreibt deine Nachrichten. Er bleibt
-      in der App gespeichert und wird nie an ein Relais geschickt.
-    </p>
+    <h4>{{ t('nostr.title') }}</h4>
+    <p class="settings-note">{{ t('nostr.note') }}</p>
 
     <div v-if="!session.nostr.hasIdentity" class="settings-actions">
       <button class="btn btn-primary" @click="createIdentity">
-        <span class="icon icon-key" /> Identität erzeugen
+        <span class="icon icon-key" /> {{ t('nostr.create') }}
       </button>
       <button class="btn btn-default" @click="showImport = !showImport">
-        Vorhandenen Schlüssel einfügen
+        {{ t('nostr.insertExisting') }}
       </button>
     </div>
 
     <div v-else>
       <div class="settings-row">
-        <label>Deine Adresse</label>
+        <label>{{ t('nostr.yourAddress') }}</label>
         <code class="identity-value">{{ session.nostr.npub }}</code>
-        <button class="btn btn-default" title="Kopieren" @click="copy(session.nostr.npub)">
-          Kopieren
+        <button class="btn btn-default" :title="t('nostr.copy')" @click="copy(session.nostr.npub)">
+          {{ t('nostr.copy') }}
         </button>
       </div>
       <div class="settings-actions">
         <button class="btn btn-default" @click="revealSecret">
-          <span class="icon icon-lock-open" /> Geheimen Schlüssel anzeigen
+          <span class="icon icon-lock-open" /> {{ t('nostr.showSecret') }}
         </button>
         <button class="btn btn-default" @click="showImport = !showImport">
-          Anderen Schlüssel einfügen
+          {{ t('nostr.insertOther') }}
         </button>
       </div>
     </div>
 
     <div v-if="secretShown" class="secret-warning">
-      <strong>Geheimer Schlüssel – nur für dich</strong>
+      <strong>{{ t('nostr.secretTitle') }}</strong>
       <code class="identity-value">{{ secretShown }}</code>
       <div class="settings-actions">
-        <button class="btn btn-default" @click="copy(secretShown)">Kopieren</button>
-        <button class="btn btn-default" @click="secretShown = ''">Ausblenden</button>
+        <button class="btn btn-default" @click="copy(secretShown)">{{ t('nostr.copy') }}</button>
+        <button class="btn btn-default" @click="secretShown = ''">{{ t('nostr.hide') }}</button>
       </div>
-      <p class="settings-note">
-        Wer diesen Schlüssel kennt, kann in deinem Namen schreiben. Sichere ihn
-        getrennt von diesem Rechner und gib ihn nie an andere weiter.
-      </p>
+      <p class="settings-note">{{ t('nostr.secretWarning') }}</p>
     </div>
 
     <div v-if="showImport" class="import-block">
-      <p class="settings-note">
-        Füge einen <code>nsec1…</code>-Schlüssel oder 64 Hex-Zeichen ein. Ein vorhandener
-        Schlüssel wird ersetzt.
-      </p>
+      <p class="settings-note">{{ t('nostr.importNote') }}</p>
       <textarea v-model="secretInput" rows="2" placeholder="nsec1…" class="settings-secret-input" />
       <div class="settings-actions">
         <button class="btn btn-primary" :disabled="importing" @click="doImport">
-          {{ importing ? 'Importiert …' : 'Importieren' }}
+          {{ importing ? t('nostr.importing') : t('nostr.import') }}
         </button>
       </div>
     </div>

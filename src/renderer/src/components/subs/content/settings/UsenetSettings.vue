@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { getDB } from '../../../../db/provider.js'
 import { errorText } from '../../../../services/api.js'
+import { t } from '../../../../i18n/index.js'
 import {
   connect,
   disconnect,
@@ -15,21 +16,21 @@ import {
 const PROVIDERS = [
   {
     id: 'eternal',
-    label: 'Eternal September (kostenlos)',
+    labelKey: 'usenet.providerEternal',
     host: 'news.eternal-september.org',
     port: 563,
     tls_mode: 'implicit',
-    hint: 'Kostenlos, Registrierung unter https://www.eternal-september.org/RegisterNewsAccount.php',
+    hintKey: 'usenet.hintEternal',
   },
   {
     id: 'mixmin',
-    label: 'Mixmin (kostenlos)',
+    labelKey: 'usenet.providerMixmin',
     host: 'news.mixmin.net',
     port: 563,
     tls_mode: 'implicit',
-    hint: 'Kostenlos, Registrierung über die Website von Mixmin. Neue Konten werden nicht durchgehend angenommen.',
+    hintKey: 'usenet.hintMixmin',
   },
-  { id: 'custom', label: 'Eigener Anbieter', host: '', port: 563, tls_mode: 'implicit', hint: '' },
+  { id: 'custom', labelKey: 'usenet.providerCustom', host: '', port: 563, tls_mode: 'implicit', hintKey: '' },
 ]
 
 const account = ref({
@@ -85,7 +86,7 @@ function onTlsChange() {
 
 async function saveServer() {
   if (!account.value.host.trim()) {
-    fail('Bitte einen Server angeben')
+    fail(t('usenet.needServer'))
     return false
   }
 
@@ -102,7 +103,7 @@ async function saveServer() {
     session.server = await db.getServer()
     hasPassword.value = !!session.server?.has_password
     account.value.password = ''
-    notify('Server-Einstellungen gespeichert')
+    notify(t('usenet.saved'))
     return true
   } catch (error) {
     fail(errorText(error))
@@ -121,63 +122,61 @@ async function testConnection() {
 
 <template>
   <section class="settings-block">
-    <h4>Usenet-Server</h4>
-    <p class="settings-note">
-      Zugangsdaten liegen ausschließlich lokal in der SQLite-Datenbank.
-    </p>
+    <h4>{{ t('usenet.title') }}</h4>
+    <p class="settings-note">{{ t('usenet.note') }}</p>
 
     <div class="settings-row">
-      <label for="provider">Anbieter</label>
+      <label for="provider">{{ t('usenet.provider') }}</label>
       <select id="provider" v-model="selectedProvider" @change="chooseProvider">
         <option v-for="entry in PROVIDERS" :key="entry.id" :value="entry.id">
-          {{ entry.label }}
+          {{ t(entry.labelKey) }}
         </option>
       </select>
     </div>
-    <p v-if="provider.hint" class="settings-provider-note">{{ provider.hint }}</p>
+    <p v-if="provider.hintKey" class="settings-provider-note">{{ t(provider.hintKey) }}</p>
 
     <div class="settings-row">
-      <label for="host">Server</label>
-      <input id="host" v-model="account.host" type="text" placeholder="news.example.org" />
+      <label for="host">{{ t('usenet.server') }}</label>
+      <input id="host" v-model="account.host" type="text" :placeholder="t('usenet.hostPlaceholder')" />
     </div>
 
     <div class="settings-row">
-      <label for="port">Port</label>
+      <label for="port">{{ t('usenet.port') }}</label>
       <input id="port" v-model="account.port" type="number" min="1" max="65535" />
     </div>
 
     <div class="settings-row">
-      <label for="tls">Verschlüsselung</label>
+      <label for="tls">{{ t('usenet.encryption') }}</label>
       <select id="tls" v-model="account.tls_mode" @change="onTlsChange">
-        <option value="implicit">TLS direkt (Port 563 / 443)</option>
-        <option value="starttls">STARTTLS (Port 119)</option>
-        <option value="none">Unverschlüsselt (nur zum Testen)</option>
+        <option value="implicit">{{ t('usenet.tlsImplicit') }}</option>
+        <option value="starttls">{{ t('usenet.tlsStarttls') }}</option>
+        <option value="none">{{ t('usenet.tlsNone') }}</option>
       </select>
     </div>
 
     <div class="settings-row">
-      <label for="username">Benutzer</label>
+      <label for="username">{{ t('usenet.username') }}</label>
       <input id="username" v-model="account.username" type="text" autocomplete="username" />
     </div>
 
     <div class="settings-row">
-      <label for="password">Passwort</label>
+      <label for="password">{{ t('usenet.password') }}</label>
       <input
         id="password"
         v-model="account.password"
         type="password"
         autocomplete="current-password"
-        :placeholder="hasPassword ? '•••••••• (gespeichert)' : ''"
+        :placeholder="hasPassword ? t('usenet.passwordStored') : ''"
       />
     </div>
 
     <div class="settings-actions">
       <button class="btn btn-default" :disabled="savingServer" @click="saveServer">
-        Speichern
+        {{ t('usenet.save') }}
       </button>
       <button class="btn btn-primary" :disabled="savingServer || session.busy" @click="testConnection">
         <span class="icon icon-network" />
-        {{ session.connection.connected ? 'Neu verbinden' : 'Verbindung testen' }}
+        {{ session.connection.connected ? t('usenet.reconnect') : t('usenet.test') }}
       </button>
       <button
         v-if="session.connection.connected"
@@ -185,16 +184,16 @@ async function testConnection() {
         :disabled="session.busy"
         @click="disconnect()"
       >
-        Trennen
+        {{ t('usenet.disconnect') }}
       </button>
     </div>
 
     <p v-if="session.connection.connected" class="settings-status ok">
       <span class="status-dot online" />
-      Verbunden{{ session.connection.tls ? ' über TLS' : '' }}
+      {{ session.connection.tls ? t('usenet.connectedTls') : t('usenet.connected') }}
       <span v-if="session.connection.greeting"> · {{ session.connection.greeting }}</span>
-      <span v-if="!session.connection.can_post"> · Posten nicht erlaubt</span>
+      <span v-if="!session.connection.can_post"> · {{ t('usenet.postingDisabled') }}</span>
     </p>
-    <p v-else class="settings-status">Nicht verbunden.</p>
+    <p v-else class="settings-status">{{ t('usenet.disconnected') }}</p>
   </section>
 </template>

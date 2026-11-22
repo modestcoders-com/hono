@@ -1,12 +1,14 @@
 <script setup>
+import { t } from '../../../i18n/index.js'
 import { session, openView } from '../../../stores/session.js'
 
 const views = [
-  { id: 'home', icon: 'icon-home', title: 'Home' },
-  { id: 'groups', icon: 'icon-chat', title: 'Gruppen' },
-  { id: 'contacts', icon: 'icon-users', title: 'Kontakte' },
-  { id: 'settings', icon: 'icon-cog', title: 'Einstellungen' },
+  { id: 'home', icon: 'icon-home', key: 'nav.home' },
+  { id: 'groups', icon: 'icon-chat', key: 'nav.groups' },
+  { id: 'contacts', icon: 'icon-users', key: 'nav.contacts' },
+  { id: 'settings', icon: 'icon-cog', key: 'nav.settings' },
 ]
+
 </script>
 
 <template>
@@ -18,7 +20,7 @@ const views = [
         type="button"
         class="btn btn-vertical btn-default"
         :class="{ active: session.view === view.id }"
-        :title="view.title"
+        :title="t(view.key)"
         @click="openView(view.id)"
       >
         <span class="icon" :class="view.icon" />

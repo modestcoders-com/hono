@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import Avatar from '../../../Avatar.vue'
 import MarkdownText from '../../../MarkdownText.vue'
+import { formatDate, t } from '../../../../i18n/index.js'
 import { postPersonal, session } from '../../../../stores/session.js'
 // import { Profile } from './Profile.vue'
 
@@ -30,33 +31,33 @@ function onEnter(event) {
 
     <section class="quickprofile">
       <div class="profile-avatar-item">
-        <Avatar :src="session.profile.avatar" size="48px" alt="Eigenes Profil" />
+        <Avatar :src="session.profile.avatar" size="48px" :alt="t('home.ownAvatarAlt')" />
       </div>
       <div class="profile-fields">
-        <strong>{{ session.profile.alias || 'Kein Profil' }}</strong>
+        <strong>{{ session.profile.alias || t('home.noProfile') }}</strong>
         <p v-if="session.profile.mail">{{ session.profile.mail }}</p>
-        <p v-else class="muted">Noch keine Mailadresse hinterlegt.</p>
+        <p v-else class="muted">{{ t('home.noMail') }}</p>
       </div>
     </section>
 
     <section class="quickposts">
       <div class="side-heading">
-        {{ session.transport === 'nostr' ? 'Letzte eigene Beiträge' : 'Hinweis' }}
+        {{ session.transport === 'nostr' ? t('home.lastOwn') : t('home.hint') }}
       </div>
       <div class="container quickmessages">
         <div v-if="session.transport !== 'nostr'" class="empty-state pad">
-          <strong>Diese Seite gehört zu Nostr</strong>
-          <p>Im Usenet gibt es keine persönliche Pinnwand.</p>
+          <strong>{{ t('home.noNostrTitle') }}</strong>
+          <p>{{ t('home.noNostrText') }}</p>
         </div>
         <ul v-if="session.transport === 'nostr'" class="list-group">
           <li v-for="post in session.personalPosts.slice(0, 6)" :key="post.id" class="own-post">
-            <small class="text-muted">{{ new Date(post.date || post.created_at).toLocaleString('de-DE') }}</small>
+            <small class="text-muted">{{ formatDate(post.date || post.created_at) }}</small>
             <MarkdownText :text="post.body" class="own-post-text" />
           </li>
           <li v-if="!session.personalPosts.length" class="list-group-item empty-state">
             <div class="media-body">
-              <strong>Noch nichts gepostet</strong>
-              <p>Deine Beiträge erscheinen hier und auf deiner Seite.</p>
+              <strong>{{ t('home.ownEmptyTitle') }}</strong>
+              <p>{{ t('home.ownEmptyText') }}</p>
             </div>
           </li>
         </ul>
@@ -64,12 +65,12 @@ function onEnter(event) {
     </section>
 
     <section class="quickinput">
-      <div v-if="session.transport === 'nostr'" class="side-heading">Neuer Beitrag</div>
+      <div v-if="session.transport === 'nostr'" class="side-heading">{{ t('home.newPost') }}</div>
       <div v-if="session.transport === 'nostr'" class="quickinput-group">
         <textarea
         v-model="text"
         rows="3"
-        placeholder="Was möchtest du teilen?"
+        :placeholder="t('home.placeholder')"
         :disabled="!session.nostr.hasIdentity || sending"
         @keydown.enter="onEnter"
         />
@@ -82,7 +83,7 @@ function onEnter(event) {
       </button>
       </div>
       <p v-if="!session.nostr.hasIdentity" class="group-hint">
-        Beiträge brauchen eine Nostr-Identität in den Einstellungen.
+        {{ t('home.needsIdentity') }}
       </p>
     </section>
   </div>

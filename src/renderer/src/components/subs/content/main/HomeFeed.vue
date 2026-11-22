@@ -1,23 +1,12 @@
 <script setup>
 import MarkdownText from '../../../MarkdownText.vue'
+import { formatShort, t, tn } from '../../../../i18n/index.js'
 import {
   markVisited,
   openView,
   selectChannel,
   session,
 } from '../../../../stores/session.js'
-
-function when(value) {
-  if (!value) return ''
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
 
 async function open(channelId) {
   await selectChannel(channelId)
@@ -35,32 +24,29 @@ async function markSeen() {
       <div class="chats">
         <div class="chats-header">
           <div class="chats-title">
-            <strong>Neues seit deinem letzten Besuch</strong>
+            <strong>{{ t('home.newsTitle') }}</strong>
             <span v-if="session.news.length" class="text-muted">
-              {{ session.news.length }} Beiträge
+              {{ tn('home.newsCount', session.news.length) }}
             </span>
           </div>
           <div class="chats-actions">
             <button
               v-if="session.news.length"
               class="btn btn-default btn-mini"
-              title="Alles als gesehen markieren"
+              :title="t('home.markRead')"
               @click="markSeen"
             >
-              <span class="icon icon-check" /> Gelesen
+              <span class="icon icon-check" /> {{ t('home.read') }}
             </button>
           </div>
         </div>
 
         <div v-if="!session.news.length" class="chats-empty">
           <p class="icon icon-newspaper big-icon" />
-          <strong>Nichts Neues</strong>
-          <p>
-            Hier sammeln sich Meldungen aus deinen abonnierten Gruppen, sobald
-            jemand etwas schreibt.
-          </p>
+          <strong>{{ t('home.nothingNew') }}</strong>
+          <p>{{ t('home.nothingNewText') }}</p>
           <button class="btn btn-primary" @click="openView('groups')">
-            <span class="icon icon-chat" /> Zu den Gruppen
+            <span class="icon icon-chat" /> {{ t('home.toGroups') }}
           </button>
         </div>
 
@@ -74,7 +60,7 @@ async function markSeen() {
             <div class="news-meta">
               <span class="news-group">{{ item.channel_display || item.channel_name }}</span>
               <strong>{{ item.author }}</strong>
-              <span class="text-muted">{{ when(item.date) }}</span>
+              <span class="text-muted">{{ formatShort(item.date) }}</span>
             </div>
             <MarkdownText :text="item.body" class="news-body" />
           </article>

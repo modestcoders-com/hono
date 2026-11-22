@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import { getDB } from '../db/provider.js'
 import { errorText, invoke, isDesktop } from '../services/api.js'
+import { t, tn } from '../i18n/index.js'
 
 const ACTIVE_KEY = 'hono.activeChannel'
 
@@ -317,7 +318,7 @@ export async function loadPosts() {
 export async function selectChannel(id) {
   const target = session.channels.find(channel => channel.id === id)
   if (!target || target.transport !== session.transport) {
-    fail('Diese Gruppe gehört zum anderen Transport')
+    fail(t('error.otherTransport'))
     return
   }
   if (session.activeChannelId === id) return
@@ -346,7 +347,7 @@ export async function unsubscribe(id) {
 
 export async function connect() {
   if (!isDesktop) {
-    fail('Die Verbindung zum Usenet-Server funktioniert nur in der Desktop-App')
+    fail(t('error.desktopOnly'))
     return false
   }
   session.busy = true
@@ -354,7 +355,11 @@ export async function connect() {
     const info = await invoke('nntp_connect')
     session.connection = { connected: true, ...info }
     notify(
-      `Verbunden${info.tls ? ' über TLS' : ''}${info.can_post ? '' : ' – dieser Server erlaubt kein Posten'}`,
+      !info.can_post
+        ? t('toast.connectedNoPost')
+        : info.tls
+          ? t('toast.connectedTls')
+          : t('toast.connected'),
     )
     return true
   } catch (error) {
@@ -383,7 +388,7 @@ async function ensureConnected() {
 
 export async function sync(limit = 50) {
   if (session.activeChannelId == null) {
-    fail('Bitte zuerst eine Gruppe auswählen')
+    fail(t('error.pickGroup'))
     return
   }
   if (activeChannel.value?.transport === 'nostr') {
@@ -398,7 +403,7 @@ async function syncNostr() {
   try {
     await invoke('nostr_restart')
     await refreshNostr()
-    notify('Relais-Abos erneuert – neue Beiträge treffen automatisch ein')
+    notify(t('toast.relayRenewed'))
   } catch (error) {
     fail(errorText(error))
   } finally {
@@ -408,7 +413,7 @@ async function syncNostr() {
 
 export async function syncNntp(limit = 50) {
   if (session.activeChannelId == null) {
-    fail('Bitte zuerst eine Gruppe auswählen')
+    fail(t('error.pickGroup'))
     return
   }
   if (!(await ensureConnected())) return
@@ -421,9 +426,7 @@ export async function syncNntp(limit = 50) {
     })
     await loadPosts()
     await refreshChannelsQuiet()
-    notify(
-      `${result.stored} neue Beiträge geladen (${result.fetched} Artikel geprüft)`,
-    )
+    notify(t('toast.synced', { stored: result.stored, fetched: result.fetched }))
   } catch (error) {
     fail(errorText(error))
   } finally {
@@ -446,7 +449,7 @@ export function clearReplyTo() {
 
 export async function post(body, subject = null) {
   if (session.activeChannelId == null) {
-    fail('Bitte zuerst eine Gruppe auswählen')
+    fail(t('error.pickGroup'))
     return false
   }
 
@@ -466,7 +469,7 @@ export async function post(body, subject = null) {
     })
     session.replyTo = null
     await loadPosts()
-    notify('Nachricht gesendet')
+    notify(t('toast.messageSent'))
     return true
   } catch (error) {
     fail(errorText(error))
@@ -478,11 +481,11 @@ export async function post(body, subject = null) {
 
 async function postNostr(body) {
   if (!session.nostr.hasIdentity) {
-    fail('Bitte zuerst in den Einstellungen eine Nostr-Identität erzeugen')
+    fail(t('error.needIdentity'))
     return false
   }
   if (!session.relays.some(relay => relay.can_write)) {
-    fail('Bitte zuerst ein Relais zum Senden einrichten')
+    fail(t('error.noRelayToSend'))
     return false
   }
 
@@ -495,7 +498,7 @@ async function postNostr(body) {
     })
     session.replyTo = null
     await loadPosts()
-    notify('Nachricht gesendet')
+    notify(t('toast.messageSent'))
     return true
   } catch (error) {
     fail(errorText(error))
@@ -561,7 +564,7 @@ export async function postPersonal(body) {
   const text = body.trim()
   if (!text) return false
   if (!session.nostr.hasIdentity) {
-    fail('Bitte zuerst eine Nostr-Identität erzeugen')
+    fail(t('error.needIdentity'))
     return false
   }
   session.busy = true
@@ -569,7 +572,7 @@ export async function postPersonal(body) {
     await invoke('nostr_post_personal', { body: text })
     await loadPersonal()
     await loadNews()
-    notify('Auf deiner Seite veröffentlicht')
+    notify(t('toast.ownPublished'))
     return true
   } catch (error) {
     fail(errorText(error))
@@ -584,10 +587,10 @@ export async function publishProfile() {
     const outcomes = await invoke('nostr_publish_profile')
     const accepted = outcomes.filter(entry => entry.ok).length
     if (accepted === 0) {
-      fail('Kein Relais hat den Steckbrief angenommen')
+      fail(t('toast.noRelayAccepted'))
       return false
     }
-    notify(`Steckbrief veröffentlicht (${accepted} Relais)`)
+    notify(tn('toast.profilePublished', accepted))
     return true
   } catch (error) {
     fail(errorText(error))
@@ -677,11 +680,7 @@ export async function setTransport(next) {
     if (next === 'usenet' && session.server?.host) {
       await connect()
     }
-    notify(
-      next === 'nostr'
-        ? 'Nostr aktiv – Usenet getrennt'
-        : 'Usenet aktiv – Relais-Abos beendet',
-    )
+    notify(t(next === 'nostr' ? 'toast.transportNostr' : 'toast.transportUsenet'))
     return session.transport
   } catch (error) {
     fail(errorText(error))

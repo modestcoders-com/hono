@@ -612,3 +612,49 @@ der Historie — lokal und auf dem Remote (`size-pack: 2.14 GiB`). Ein Aufräume
 bedeutet `git filter-repo` (nicht installiert) und einen Force-Push, also ein
 Umschreiben der Historie auf dem Server. Das braucht die Zustimmung des Nutzers.
 Bis dahin: Klonen dauert, und der Server-Platz bleibt belegt.
+
+## 2026-11-22 — i18n: sechs Sprachen
+
+Sprachschicht ohne Bibliothek, `src/renderer/src/i18n/`:
+- `index.js`: `t(key, params)`, `tn(key, count)`, `formatDate`/`formatShort`, Sprachwahl,
+  Rückfall auf Deutsch, Platzhalter `{count}`/`{channel}`/…, `Intl.PluralRules`,
+  gespeichert in `localStorage` (`hono.locale`), Systemsprache als Startwert
+- `locales/{de,en,fr,ru,es,zh}.json`, je 237 Schlüssel
+- Sprachwahl unter Einstellungen → Darstellung, wirkt sofort
+
+Umgestellt: 15 Komponenten plus `stores/session.js` (Status- und Fehlermeldungen).
+Datumsformate laufen über `formatDate` statt fest verdrahtetem `de-DE`.
+Bundle wächst dadurch von 140 auf 204 KB (gzip 48 → 66 KB).
+
+Pluralformen: Deutsch/Englisch/Spanisch `one`/`other`, Französisch `one`/`many`/`other`,
+Russisch `one`/`few`/`many`/`other`, Chinesisch nur `other`.
+
+### Ablauf mit den Minions
+
+Die Textextraktion und das Einsetzen der `t()`-Aufrufe habe ich selbst gemacht —
+fünf Agenten gleichzeitig auf denselben Vue-Dateien hätten sich überschrieben.
+Danach bekam **jeder Agent genau eine JSON-Datei**; kein Konflikt.
+Vorgaben pro Agent: gleiche Schlüssel, Platzhalter erhalten, Pluralkategorien der
+Zielsprache, Glossar für Fachbegriffe, de.json nicht anfassen.
+
+### Prüfung
+
+`internal-notes/dev/check-locales.mjs` prüft maschinell:
+Schlüsselgleichheit (keine fehlenden, keine zusätzlichen), leere Werte,
+Platzhaltergleichheit, vorhandene Pluralkategorien, `{count}` in Pluralformen.
+Ergebnis: „Alle 5 Übersetzungen vollständig."
+
+Sichtprüfung im Browser: Russisch (längste Sprache), Chinesisch, Französisch, Englisch;
+Russische Pluralformen stimmen (1 публикация / 2 публикации / 5 публикаций),
+Statuszeile „Nostr · 1 реле". Layout trägt die längeren Wörter, keine Überläufe.
+Echtes Fenster: deutsche Oberfläche startet, keine Fehler im Log.
+
+### Nicht geprüft (ehrlich)
+
+- Ton und Terminologie der fünf Sprachen: maschinell nicht prüfbar, ich habe
+  Stichproben gesehen (Relais→relé/реле/中继, Steckbrief→profile/профиль/个人资料).
+  Ein Muttersprachler sollte vor einem Release drüberschauen.
+- Chinesische Schrift braucht einen Font-Fallback; im Test lief es, auf einem System
+  ohne CJK-Schrift kann es anders aussehen.
+- Rust-Fehlertexte (38 Stellen) sind weiterhin deutsch; sie erscheinen in der
+  Statuszeile bei Fehlern. Zweite Stufe: Fehlercodes statt Texte.

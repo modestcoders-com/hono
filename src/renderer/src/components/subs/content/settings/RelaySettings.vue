@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { errorText, invoke } from '../../../../services/api.js'
+import { t } from '../../../../i18n/index.js'
 import {
   addRelay,
   fail,
@@ -14,14 +15,14 @@ import {
 // Öffentliche, kostenlose Relais. Die Liste ist eine Vorauswahl, keine
 // Empfehlung im juristischen Sinn – jedes Relais kann eigene Regeln haben.
 const PRESETS = [
-  { url: 'wss://relay.damus.io', note: 'groß, viel Verkehr' },
-  { url: 'wss://nos.lol', note: 'groß, stabil' },
-  { url: 'wss://relay.nostr.band', note: 'gut für Suche' },
-  { url: 'wss://relay.snort.social', note: 'bekannter Client-Relay' },
-  { url: 'wss://cache1.primal.net', note: 'Primal-Cache' },
-  { url: 'wss://relay.nostr.info', note: 'älter, ruhig' },
-  { url: 'wss://relay.wellorder.net', note: 'klein, Community' },
-  { url: 'wss://bitcoiner.social', note: 'Bitcoin-Community' },
+  { url: 'wss://relay.damus.io', key: 'relay.preset.damus' },
+  { url: 'wss://nos.lol', key: 'relay.preset.nos' },
+  { url: 'wss://relay.nostr.band', key: 'relay.preset.band' },
+  { url: 'wss://relay.snort.social', key: 'relay.preset.snort' },
+  { url: 'wss://cache1.primal.net', key: 'relay.preset.primal' },
+  { url: 'wss://relay.nostr.info', key: 'relay.preset.info' },
+  { url: 'wss://relay.wellorder.net', key: 'relay.preset.wellorder' },
+  { url: 'wss://bitcoiner.social', key: 'relay.preset.bitcoiner' },
 ]
 
 const CUSTOM = '__custom__'
@@ -41,7 +42,7 @@ async function submitRelay() {
   try {
     const relay = await addRelay(url)
     if (selected.value === CUSTOM) customUrl.value = ''
-    notify(`Relais hinzugefügt: ${relay.url}`)
+    notify(t('toast.relayAdded', { url: relay.url }))
     if (session.nostr.hasIdentity) {
       await invoke('nostr_restart')
       await refreshNostr()
@@ -56,7 +57,7 @@ async function submitRelay() {
 async function dropRelay(relay) {
   try {
     await removeRelay(relay.id)
-    notify(`Relais entfernt: ${relay.url}`)
+    notify(t('toast.relayRemoved', { url: relay.url }))
   } catch (error) {
     fail(errorText(error))
   }
@@ -75,19 +76,16 @@ async function toggleRelay(relay, field) {
 
 <template>
   <section class="settings-block">
-    <h4>Relais</h4>
-    <p class="settings-note">
-      Dein Client schickt jede Nachricht an alle Relais und liest von allen.
-      Fällt eines aus, merkt man das nicht, solange ein anderes antwortet.
-    </p>
+    <h4>{{ t('relay.title') }}</h4>
+    <p class="settings-note">{{ t('relay.note') }}</p>
 
     <div class="settings-row">
-      <label for="relay-preset">Vorauswahl</label>
+      <label for="relay-preset">{{ t('relay.preset') }}</label>
       <select id="relay-preset" v-model="selected">
         <option v-for="preset in PRESETS" :key="preset.url" :value="preset.url">
-          {{ preset.url }} — {{ preset.note }}
+          {{ preset.url }} — {{ t(preset.key) }}
         </option>
-        <option :value="CUSTOM">Eigene Adresse …</option>
+        <option :value="CUSTOM">{{ t('relay.custom') }}</option>
       </select>
     </div>
 
@@ -96,14 +94,14 @@ async function toggleRelay(relay, field) {
         v-model="customUrl"
         class="form-control"
         type="text"
-        placeholder="relay.example.org oder wss://…"
+        :placeholder="t('relay.customPlaceholder')"
         @keydown.enter.prevent="submitRelay"
       />
     </div>
 
     <div class="settings-actions">
       <button class="btn btn-primary" :disabled="relayBusy || !chosenUrl()" @click="submitRelay">
-        <span class="icon icon-plus" /> Relais hinzufügen
+        <span class="icon icon-plus" /> {{ t('relay.add') }}
       </button>
     </div>
 
@@ -112,21 +110,21 @@ async function toggleRelay(relay, field) {
         <span class="relay-url">{{ relay.url }}</span>
         <label class="relay-flag">
           <input type="checkbox" :checked="relay.can_read" @change="toggleRelay(relay, 'read')" />
-          lesen
+          {{ t('relay.read') }}
         </label>
         <label class="relay-flag">
           <input type="checkbox" :checked="relay.can_write" @change="toggleRelay(relay, 'write')" />
-          senden
+          {{ t('relay.write') }}
         </label>
-        <button class="icon icon-cancel" title="Relais entfernen" @click="dropRelay(relay)" />
+        <button class="icon icon-cancel" :title="t('relay.remove')" @click="dropRelay(relay)" />
       </li>
       <li v-if="session.relays.length === 0" class="relay-empty">
-        Noch kein Relais eingerichtet.
+        {{ t('relay.empty') }}
       </li>
     </ul>
 
     <p class="settings-note">
-      Ausführliche Listen pflegt die Community, z. B.
+      {{ t('relay.moreLists') }}
       <code>github.com/sesseor/nostr-relays-list</code>.
     </p>
   </section>

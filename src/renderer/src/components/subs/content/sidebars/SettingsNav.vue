@@ -1,12 +1,13 @@
 <script setup>
 import TransportSwitch from '../settings/TransportSwitch.vue'
+import { t } from '../../../../i18n/index.js'
 import { session } from '../../../../stores/session.js'
 
 const tabs = [
-  { id: 'nostr', label: 'Nostr', icon: 'icon-network', transport: 'nostr' },
-  { id: 'usenet', label: 'Usenet', icon: 'icon-newspaper', transport: 'usenet' },
-  { id: 'profile', label: 'Profil', icon: 'icon-user' },
-  { id: 'appearance', label: 'Darstellung', icon: 'icon-adjust' },
+  { id: 'nostr', labelKey: 'transport.nostr', icon: 'icon-network', transport: 'nostr' },
+  { id: 'usenet', labelKey: 'transport.usenet', icon: 'icon-newspaper', transport: 'usenet' },
+  { id: 'profile', labelKey: 'profile.title', icon: 'icon-user' },
+  { id: 'appearance', labelKey: 'appearance.title', icon: 'icon-adjust' },
 ]
 </script>
 
@@ -14,7 +15,7 @@ const tabs = [
   <div class="settings-nav">
     <TransportSwitch />
 
-    <div class="side-heading">Einstellungen</div>
+    <div class="side-heading">{{ t('settings.heading') }}</div>
     <button
       v-for="tab in tabs"
       :key="tab.id"
@@ -24,9 +25,9 @@ const tabs = [
       @click="session.settingsTab = tab.id"
     >
       <span class="icon" :class="tab.icon" />
-      <span>{{ tab.label }}</span>
+      <span>{{ t(tab.labelKey) }}</span>
       <span v-if="tab.transport && tab.transport === session.transport" class="nav-badge">
-        aktiv
+        {{ t('settings.active') }}
       </span>
     </button>
   </div>

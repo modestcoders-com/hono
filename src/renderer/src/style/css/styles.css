@@ -996,7 +996,7 @@ body,
 
 /* Eigener Kasten statt voller Breite: abgerundet, mit eigener Fläche. */
 .composer-shell {
-  max-width: 760px;
+  max-width: 100%;
   margin: 0 auto;
   border: 1px solid var(--hono-border-strong);
   border-radius: 8px;

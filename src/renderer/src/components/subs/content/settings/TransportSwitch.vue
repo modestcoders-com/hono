@@ -2,6 +2,7 @@
 import { fail } from '../../../../stores/session.js'
 import { setTransport, session } from '../../../../stores/session.js'
 import { errorText } from '../../../../services/api.js'
+import { t } from '../../../../i18n/index.js'
 
 async function choose(next) {
   if (session.transport === next) return
@@ -15,10 +16,8 @@ async function choose(next) {
 
 <template>
   <div class="transport-switch">
-    <div class="side-heading">Transport</div>
-    <p class="transport-note">
-      Immer nur einer aktiv. Beim Wechsel wird die andere Verbindung getrennt.
-    </p>
+    <div class="side-heading">{{ t('transport.heading') }}</div>
+    <p class="transport-note">{{ t('transport.note') }}</p>
 
     <label class="transport-option" :class="{ active: session.transport === 'nostr' }">
       <input
@@ -29,10 +28,10 @@ async function choose(next) {
         @change="choose('nostr')"
       />
       <span class="transport-label">
-        <strong>Nostr</strong>
-        <small>eigene Identität, Relais</small>
+        <strong>{{ t('transport.nostr') }}</strong>
+        <small>{{ t('transport.nostrHint') }}</small>
       </span>
-      <span class="transport-mark">Standard</span>
+      <span class="transport-mark">{{ t('transport.default') }}</span>
     </label>
 
     <label class="transport-option" :class="{ active: session.transport === 'usenet' }">
@@ -44,8 +43,8 @@ async function choose(next) {
         @change="choose('usenet')"
       />
       <span class="transport-label">
-        <strong>Usenet</strong>
-        <small>Newsgroups über NNTP</small>
+        <strong>{{ t('transport.usenet') }}</strong>
+        <small>{{ t('transport.usenetHint') }}</small>
       </span>
     </label>
   </div>

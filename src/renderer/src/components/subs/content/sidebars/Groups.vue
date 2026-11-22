@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { t, tn } from '../../../../i18n/index.js'
 import {
   blockGroup,
   createNostrGroup,
@@ -43,7 +44,7 @@ function isJoined(id) {
 async function joinFromDirectory(entry) {
   try {
     await joinNostrGroup(entry.id)
-    notify(`„${entry.name}“ beigetreten`)
+    notify(t('toast.groupJoined', { name: entry.name }))
   } catch (error) {
     createError.value = error?.message || String(error)
   }
@@ -62,7 +63,7 @@ async function hide(group) {
 async function createGroup() {
   createError.value = ''
   if (!groupName.value.trim()) {
-    createError.value = 'Bitte eine Gruppen-ID angeben'
+    createError.value = t('groups.idMissing')
     return
   }
   creating.value = true
@@ -105,7 +106,7 @@ function isSubscribed(name) {
 async function search() {
   // Ohne Begriff würde der Server seine komplette Liste schicken – nicht nötig.
   if (!filter.value.trim()) {
-    searchError.value = 'Bitte einen Suchbegriff eingeben'
+    searchError.value = t('groups.searchNeeded')
     return
   }
   loading.value = true
@@ -139,7 +140,7 @@ async function open(channel) {
 
 <template>
   <div class="groups-sidebar">
-    <div class="groups-section-label">Abonniert</div>
+    <div class="groups-section-label">{{ t('groups.subscribed') }}</div>
 
     <ul class="list-group group-list">
       <li
@@ -161,54 +162,50 @@ async function open(channel) {
         </div>
         <button
           class="group-action icon icon-cancel"
-          title="Gruppe abbestellen"
+          :title="t('groups.unsubscribe')"
           @click.stop="remove(channel)"
         />
       </li>
       <li v-if="channels.length === 0" class="list-group-item empty-state">
         <div class="media-body">
-          <strong>Keine Gruppe abonniert</strong>
-          <p v-if="session.transport === 'nostr'">
-            Lege oben eine eigene Gruppe an oder tritt einer bei.
-          </p>
-          <p v-else>Unten im Server-Verzeichnis suchen und abonnieren.</p>
+          <strong>{{ t('groups.noneSubscribed') }}</strong>
+          <p v-if="session.transport === 'nostr'">{{ t('groups.noneSubscribedNostr') }}</p>
+          <p v-else>{{ t('groups.noneSubscribedUsenet') }}</p>
         </div>
       </li>
     </ul>
 
     <div v-if="session.transport === 'nostr'" class="groups-section-label">
-      Eigene Gruppen
-      <button class="groups-add" title="Neue Gruppe" @click="showNostrForm = !showNostrForm">
+      {{ t('groups.own') }}
+      <button class="groups-add" :title="t('groups.newGroup')" @click="showNostrForm = !showNostrForm">
         {{ showNostrForm ? '−' : '+' }}
       </button>
     </div>
 
     <div v-if="session.transport === 'nostr' && showNostrForm" class="nostr-form">
-      <input v-model="groupName" class="form-control" type="text" placeholder="gruppen-id (a-z, 0-9, -)" />
-      <input v-model="groupDisplay" class="form-control" type="text" placeholder="Anzeigename" />
-      <input v-model="groupAbout" class="form-control" type="text" placeholder="Beschreibung (optional)" />
+      <input v-model="groupName" class="form-control" type="text" :placeholder="t('groups.idPlaceholder')" />
+      <input v-model="groupDisplay" class="form-control" type="text" :placeholder="t('groups.displayNamePlaceholder')" />
+      <input v-model="groupAbout" class="form-control" type="text" :placeholder="t('groups.aboutPlaceholder')" />
       <label class="form-check">
         <input v-model="groupPublic" type="checkbox" />
-        <span>Öffentlich ins Gruppenverzeichnis eintragen</span>
+        <span>{{ t('groups.publicEntry') }}</span>
       </label>
       <button class="btn btn-primary" :disabled="creating" @click="createGroup">
-        <span class="icon icon-plus" /> Gruppe anlegen
+        <span class="icon icon-plus" /> {{ t('groups.create') }}
       </button>
       <div class="nostr-join">
-        <input v-model="joinId" class="form-control" type="text" placeholder="vorhandener Gruppen-ID beitreten" />
+        <input v-model="joinId" class="form-control" type="text" :placeholder="t('groups.joinPlaceholder')" />
         <button class="btn btn-default" :disabled="creating || !joinId.trim()" @click="joinGroup">
-          Beitreten
+          {{ t('groups.join') }}
         </button>
       </div>
       <p v-if="createError" class="group-hint error">{{ createError }}</p>
-      <p v-if="!session.nostr.hasIdentity" class="group-hint">
-        Für eigene Gruppen braucht es zuerst eine Nostr-Identität in den Einstellungen.
-      </p>
+      <p v-if="!session.nostr.hasIdentity" class="group-hint">{{ t('groups.needIdentity') }}</p>
     </div>
 
     <div v-if="session.transport === 'nostr'" class="groups-section-label">
-      Gruppenverzeichnis
-      <button class="groups-add" title="Anzeigen" @click="toggleDirectory">
+      {{ t('groups.directory') }}
+      <button class="groups-add" :title="t('groups.directoryShow')" @click="toggleDirectory">
         {{ showDirectory ? '−' : '+' }}
       </button>
     </div>
@@ -225,58 +222,55 @@ async function open(channel) {
           class="btn btn-mini btn-primary"
           @click="joinFromDirectory(entry)"
         >
-          Beitreten
+          {{ t('groups.join') }}
         </button>
-        <span v-else class="group-subscribed icon icon-check" title="Beigetreten" />
+        <span v-else class="group-subscribed icon icon-check" :title="t('groups.joined')" />
       </div>
-      <p v-if="!session.directory.length" class="group-hint">
-        Noch keine Einträge erhalten. Das Verzeichnis füllt sich, sobald jemand
-        eine Gruppe öffentlich einträgt.
-      </p>
+      <p v-if="!session.directory.length" class="group-hint">{{ t('groups.directoryEmpty') }}</p>
     </div>
 
-    <div v-if="session.transport === 'usenet'" class="groups-section-label">Server-Verzeichnis</div>
+    <div v-if="session.transport === 'usenet'" class="groups-section-label">{{ t('groups.serverDirectory') }}</div>
 
     <div v-if="session.transport === 'usenet'" class="group-search">
       <input
         v-model="filter"
         class="form-control"
         type="text"
-        placeholder="z. B. chat, test, german"
+        :placeholder="t('groups.searchPlaceholder')"
         @keydown.enter.prevent="search"
       />
       <button class="btn btn-default" :disabled="loading" @click="search">
         <span class="icon" :class="loading ? 'icon-arrows-ccw' : 'icon-search'" />
-        {{ loading ? 'Lädt' : 'Suchen' }}
+        {{ loading ? t('groups.loading') : t('groups.search') }}
       </button>
     </div>
 
     <template v-if="session.transport === 'usenet'">
     <p v-if="hiddenCount > 0" class="group-hint">
-      {{ hiddenCount }} ausgeblendete Gruppen. Verwaltung in den Einstellungen.
+      {{ tn('groups.hiddenCount', hiddenCount) }}
     </p>
     <p v-if="searchError" class="group-hint error">{{ searchError }}</p>
     <p v-else-if="!session.connection.connected" class="group-hint">
-      Die Suche verbindet sich automatisch mit dem konfigurierten Server.
+      {{ t('groups.searchConnects') }}
     </p>
 
     <ul class="list-group group-list server-groups">
       <li v-for="group in groups" :key="group.name" class="list-group-item group-item">
         <div class="media-body">
           <strong>{{ group.name }}</strong>
-          <p class="text-muted">{{ group.high }} Artikel · {{ group.status }}</p>
+          <p class="text-muted">{{ tn('groups.articles', group.high) }} · {{ group.status }}</p>
         </div>
         <button
           v-if="!isSubscribed(group.name)"
           class="btn btn-mini btn-primary"
           @click="add(group)"
         >
-          <span class="icon icon-plus" /> Abonnieren
+          <span class="icon icon-plus" /> {{ t('groups.subscribe') }}
         </button>
-        <span v-else class="group-subscribed icon icon-check" title="Abonniert" />
+        <span v-else class="group-subscribed icon icon-check" :title="t('groups.subscribedMark')" />
         <button
           class="group-action group-hide"
-          title="Diese Gruppe ausblenden"
+          :title="t('groups.hide')"
           @click.stop="hide(group)"
         >
           <span class="icon icon-eye" />✕
@@ -284,8 +278,8 @@ async function open(channel) {
       </li>
       <li v-if="!loading && groups.length === 0 && !searchError" class="list-group-item empty-state">
         <div class="media-body">
-          <strong>Nichts geladen</strong>
-          <p>Suchbegriff eingeben oder direkt suchen lassen.</p>
+          <strong>{{ t('groups.nothingLoaded') }}</strong>
+          <p>{{ t('groups.nothingLoadedText') }}</p>
         </div>
       </li>
     </ul>

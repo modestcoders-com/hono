@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import { t } from '../../../../i18n/index.js'
 import {
   activeChannel,
   clearReplyTo,
@@ -16,14 +17,16 @@ const canSend = computed(
   () => text.value.trim().length > 0 && !!activeChannel.value && !session.busy,
 )
 
-const tools = [
-  { id: 'bold', label: 'B', labelClass: 'bold', title: 'Fett', before: '**', after: '**', placeholder: 'fett' },
-  { id: 'italic', label: 'I', labelClass: 'italic', title: 'Kursiv', before: '*', after: '*', placeholder: 'kursiv' },
-  { id: 'code', icon: 'icon-code', title: 'Code', before: '`', after: '`', placeholder: 'code' },
-  { id: 'link', icon: 'icon-link', title: 'Link', before: '[', after: '](https://)', placeholder: 'Linktext' },
-  { id: 'quote', icon: 'icon-quote', title: 'Zitat', prefix: '> ' },
-  { id: 'list', icon: 'icon-list', title: 'Liste', prefix: '- ' },
-]
+// Titel und Platzhalter werden erst beim Anzeigen übersetzt, damit ein
+// Sprachwechsel ohne Neuladen greift.
+const tools = computed(() => [
+  { id: 'bold', label: 'B', labelClass: 'bold', title: t('input.bold'), before: '**', after: '**', placeholder: t('input.bold') },
+  { id: 'italic', label: 'I', labelClass: 'italic', title: t('input.italic'), before: '*', after: '*', placeholder: t('input.italic') },
+  { id: 'code', icon: 'icon-code', title: t('input.code'), before: '`', after: '`', placeholder: t('input.codePlaceholder') },
+  { id: 'link', icon: 'icon-link', title: t('input.link'), before: '[', after: '](https://)', placeholder: t('input.linkPlaceholder') },
+  { id: 'quote', icon: 'icon-quote', title: t('input.quote'), prefix: '> ' },
+  { id: 'list', icon: 'icon-list', title: t('input.list'), prefix: '- ' },
+])
 
 function selection() {
   const el = textarea.value
@@ -90,10 +93,10 @@ function onEnter(event) {
       <div v-if="session.replyTo" class="composer-reply">
         <span class="icon icon-reply" />
         <span class="composer-reply-text">
-          Antwort an <strong>{{ session.replyTo.author }}</strong>
+          {{ t('input.replyTo') }} <strong>{{ session.replyTo.author }}</strong>
           <span v-if="session.replyTo.subject"> · {{ session.replyTo.subject }}</span>
         </span>
-        <button class="icon icon-cancel" title="Antwort verwerfen" @click="clearReplyTo()" />
+        <button class="icon icon-cancel" :title="t('input.discardReply')" @click="clearReplyTo()" />
       </div>
 
       <div v-if="showTools" class="md-toolbar">
@@ -117,8 +120,8 @@ function onEnter(event) {
         v-model="text"
         rows="2"
         :placeholder="activeChannel
-          ? `Nachricht an ${activeChannel.display_name} …`
-          : 'Zuerst eine Gruppe auswählen'"
+          ? t('input.messageTo', { channel: activeChannel.display_name })
+          : t('input.pickGroupFirst')"
         :disabled="!activeChannel || session.busy"
         @focus="focused = true"
         @blur="focused = false"
@@ -128,9 +131,9 @@ function onEnter(event) {
       <div class="composer-bar">
         <button type="button" class="composer-toggle" @click="showTools = !showTools">
           <span class="icon" :class="showTools ? 'icon-minus-circled' : 'icon-plus-circled'" />
-          {{ showTools ? 'Formatierung ausblenden' : 'Formatierung einblenden' }}
+          {{ showTools ? t('input.hideFormat') : t('input.showFormat') }}
         </button>
-        <span class="composer-hint-text">Enter sendet · Shift+Enter neue Zeile</span>
+        <span class="composer-hint-text">{{ t('input.hint') }}</span>
       </div>
     </div>
     <button
@@ -138,7 +141,7 @@ function onEnter(event) {
         class="sendButton"
         :class="{ 'sendButton-armed': focused && canSend }"
         :disabled="!canSend"
-        title="Senden (Enter)"
+        :title="t('input.send')"
         @click="send"
       >
         <span class="icon icon-paper-plane" />

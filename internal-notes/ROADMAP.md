@@ -113,14 +113,16 @@ Entscheidung: eigenes Gruppenformat zuerst, NIP-29 später. Usenet bleibt.
 Sprachen: de (Quelle), en, fr, ru, es, zh-Hans. Umsetzung und Fallstricke stehen in
 `STATUS-VIBES.md` (Eintrag 2026-11-22).
 
-- [ ] Textextraktion aus 14 Vue-Dateien nach `i18n/locales/de.json`
-- [ ] Umschaltbare Sprache in den Einstellungen, Systemsprache als Startwert
-- [ ] Zähltexte mit `Intl.PluralRules` (Russisch: drei Formen)
-- [ ] Datums-/Zeitformat an die Sprache binden (4 Stellen)
-- [ ] Fünf Sprachdateien durch Minions füllen, je ein Agent pro Datei
-- [ ] Prüfskript: Schlüsselgleichheit, Platzhalter, leere Werte
+- [x] Textextraktion aus 15 Vue-Dateien nach `i18n/locales/de.json` (237 Schlüssel)
+- [x] Umschaltbare Sprache in den Einstellungen, Systemsprache als Startwert
+- [x] Zähltexte mit `Intl.PluralRules` (Russisch: vier Formen, Chinesisch: eine)
+- [x] Datums-/Zeitformat an die Sprache binden
+- [x] Fünf Sprachdateien durch Minions füllen, je ein Agent pro Datei
+- [x] Prüfskript: `internal-notes/dev/check-locales.mjs`
+- [x] Layout mit Russisch und Chinesisch geprüft
+- [ ] Muttersprachliche Durchsicht vor einem Release
 - [ ] Rust-Fehlertexte auf Codes umstellen (zweite Stufe)
-- [ ] Layout mit der längsten Sprache prüfen; Font-Fallback für Chinesisch
+- [ ] Font-Fallback für Chinesisch auf Systemen ohne CJK-Schrift
 
 ## Phase 5 — Verschlüsselung
 

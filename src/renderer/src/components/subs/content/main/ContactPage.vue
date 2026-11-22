@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import Avatar from '../../../Avatar.vue'
 import MarkdownText from '../../../MarkdownText.vue'
 import { errorText, invoke } from '../../../../services/api.js'
+import { formatDate, t } from '../../../../i18n/index.js'
 import { fail, session } from '../../../../stores/session.js'
 
 const notes = ref([])
@@ -17,7 +18,7 @@ async function load() {
   if (!current) return
   if (session.transport !== 'nostr') {
     notes.value = []
-    error.value = 'Kontakte gehören zu Nostr.'
+    error.value = t('contacts.notNostr')
     loading.value = false
     return
   }
@@ -40,9 +41,7 @@ onMounted(load)
 watch(() => session.selectedContact?.address, load)
 
 function when(value) {
-  const parsed = new Date(value * 1000)
-  if (Number.isNaN(parsed.getTime())) return ''
-  return parsed.toLocaleString('de-DE', {
+  return formatDate(new Date(value * 1000), {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',
@@ -56,8 +55,8 @@ function when(value) {
     <div class="content-scroll">
       <div v-if="!contact" class="chats-empty">
         <p class="icon icon-users big-icon" />
-        <strong>Kein Kontakt gewählt</strong>
-        <p>Wähle links jemanden aus der Liste.</p>
+        <strong>{{ t('contacts.noSelection') }}</strong>
+        <p>{{ t('contacts.noSelectionText') }}</p>
       </div>
 
       <div v-else class="profile-page">
@@ -69,17 +68,13 @@ function when(value) {
           </div>
         </div>
 
-        <p v-if="isSelf" class="profile-hint">
-          Das ist deine eigene Seite. Beiträge veröffentlichst du über „Home“.
-        </p>
+        <p v-if="isSelf" class="profile-hint">{{ t('contacts.ownPage') }}</p>
 
-        <h4 class="profile-section">Beiträge</h4>
+        <h4 class="profile-section">{{ t('contacts.posts') }}</h4>
 
-        <p v-if="loading" class="text-muted">Lädt …</p>
+        <p v-if="loading" class="text-muted">{{ t('contacts.loading') }}</p>
         <p v-else-if="error" class="group-hint error">{{ error }}</p>
-        <p v-else-if="!notes.length" class="text-muted">
-          Noch keine Beiträge gefunden. Ohne erreichbares Relais bleibt die Seite leer.
-        </p>
+        <p v-else-if="!notes.length" class="text-muted">{{ t('contacts.noneFound') }}</p>
 
         <article v-for="note in notes" :key="note.id" class="profile-note">
           <div class="post-meta">
