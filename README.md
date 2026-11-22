@@ -2,6 +2,8 @@
 
 Chat-Client für Usenet und Nostr. Tauri 2 (Rust) + Vue 3.
 
+*hono* — Māori für „verbinden, zusammenfügen".
+
 Zwei Transporte, eine Oberfläche:
 
 | Transport | Gruppen | Identität |
