@@ -1,7 +1,4 @@
 <script setup>
-import coffee from '../assets/icons/coffee.png'
-import monero from '../assets/icons/monero.png'
-import pirate from '../assets/icons/pirate.png'
 import { session } from '../stores/session.js'
 import { t, tn } from '../i18n/index.js'
 </script>

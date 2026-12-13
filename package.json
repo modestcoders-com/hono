@@ -1,8 +1,8 @@
 {
   "name": "hono",
-  "version": "0.0.1",
-  "description": "Dezentraler Chat-Client über Usenet",
-  "author": "modestcoder",
+  "version": "0.2.1",
+  "description": "Dezentraler Chat-Client über Nostr",
+  "author": "modestcoders-com",
   "license": "MIT",
   "private": true,
   "homepage": "https://modestcoder.eu",

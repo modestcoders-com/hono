@@ -96,6 +96,21 @@ Meldet fehlende oder zusätzliche Schlüssel, leere Werte, verlorene Platzhalter
 npm run tauri build
 ```
 
+### AppImage (Linux)
+
+`npx tauri build --bundles appimage` scheitert auf manchen Systemen an drei
+Umgebungsfallen (fehlendes `mksquashfs`, geerbte `APPDIR`/`APPIMAGE`-Variablen,
+zu strenge Dateirechte im AppDir). Deshalb:
+
+```bash
+internal-notes/dev/build-appimage.sh
+```
+
+Ergebnis: `src-tauri/target/release/bundle/appimage/hono_<version>_amd64.AppImage`.
+Das Skript holt fehlende Werkzeuge ohne Root nach `~/opt/` und baut bei fehlendem
+GTK-Plugin ohne Bibliotheken weiter — dann muss GTK 3 und WebKitGTK auf dem
+Zielsystem vorhanden sein.
+
 ## Struktur
 
 ```
