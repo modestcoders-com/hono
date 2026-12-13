@@ -677,3 +677,44 @@ Ergebnis: `.git` **2,2 GB → 2,5 MB**, sechs Commits neu geschrieben
 
 Beide Remotes stehen auf `096fe338`: gitea (force) und GitHub `origin` (neu angelegt,
 privat). Die alten hashes existieren nur noch im Bundle.
+
+## 2026-12-13 — Neuer Arbeitsplatz, READMEs committet
+
+**Achtung, Pfade:** Das Projekt liegt jetzt unter **`/home/modest/Projekte/HONO`**
+(vorher `/home/me/Projects/HONO`). `/home/me` gehört einem anderen Konto und ist
+nicht mehr lesbar. Alle älteren Pfadangaben in diesen Notizen sind entsprechend
+veraltet. DeepVibe-Konfiguration liegt unter `/home/modest/.deepvibe/`.
+
+- `src-tauri/target/` wurde mitkopiert und ist brauchbar (53 Tests grün, `vite build` grün).
+- Der rustup-Shim funktioniert hier wieder normal (`cargo 1.100.1`, nur `stable`),
+  der Umweg über `~/.rustup/toolchains/…/bin/cargo` ist nicht mehr nötig.
+- Git-Identität war am neuen Ort nicht gesetzt; repo-lokal auf
+  `modest coder <me@modestcoder.eu>` gesetzt (nicht global).
+- `git log`: letzter Committ vom 22.11. war `05ef35b`.
+
+Committet: **`8e1d68a` README in sechs Sprachen** (DE als Quelle plus EN/ES/FR/RU/ZH
+mit Sprachumschalter), der Stand, der seit dem 22.11. uncommittet lag.
+
+### AppImage-Bau (13.12.2026)
+
+Der übliche Weg `npx tauri build --bundles appimage` scheitert auf diesem System
+dreimal, jedes Mal mit einer nichtssagenden Meldung:
+- `mksquashfs` fehlt (squashfs-tools); ohne Root lokal nach `~/opt/squashfs` geholt
+- `appimagetool` bricht mit „no such file or directory:" ab, wenn es `APPDIR`/`APPIMAGE`
+  aus der DeepVibe-AppImage-Umgebung erbt → Variablen entfernen
+- AppDir-Dateien sind 770, `appimagetool` verlangt weltweit lesbar → `chmod -R a+rX`
+
+Ergebnis: **`internal-notes/dev/build-appimage.sh`** (getestet, exit 0).
+Artefakt: `src-tauri/target/release/bundle/appimage/hono_0.4.0_amd64.AppImage`, 102 MB.
+
+**Systemseitig offen (nur mit Root zu beheben):** `gdk-pixbuf2` hat keine Loader unter
+`/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/` (bekannte 2.44/glycin-Regression; hier zusätzlich
+Folge des fehlgeschlagenen CachyOS-Updates). `gdk-pixbuf-query-loaders` listet **null**
+Loader. Folgen:
+- das `linuxdeploy`-GTK-Plugin scheitert → das Skript baut ohne Plugin, d. h. das AppImage
+  ist **nicht** vollständig selbsttragend und braucht GTK 3 + WebKitGTK auf dem Zielsystem
+- in GTK-Programmen dieser Maschine können PNG/JPEG-Icons fehlen
+
+Reparaturvorschlag für den Nutzer:
+`sudo pacman -S --needed gdk-pixbuf2 libpng librsvg glycin`, danach
+`sudo gdk-pixbuf-query-loaders --update-cache` und erneut bauen.
