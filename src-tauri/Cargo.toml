@@ -1,6 +1,6 @@
 [package]
 name = "hono"
-version = "0.0.1"
+version = "0.4.0"
 description = "Dezentraler Chat-Client über Usenet und Nostr"
 authors = ["modestcoder"]
 edition = "2021"

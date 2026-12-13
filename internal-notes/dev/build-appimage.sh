@@ -81,6 +81,44 @@ Categories=Network;Chat;
 )
 PY
 
+# Der AppRun-Hook kommt normalerweise vom GTK-Plugin. Bricht das Plugin ab, fehlt
+# er – und AppRun bricht dann beim Start ab ("source: No such file"). Deshalb
+# schreiben wir ihn nach dem Deploy selbst.
+HOOK_DIR="$APPDIR/apprun-hooks"
+
+write_hook() {
+  mkdir -p "$HOOK_DIR"
+  cat > "$HOOK_DIR/linuxdeploy-plugin-gtk.sh" <<'HOOK'
+#! /usr/bin/env bash
+# Von build-appimage.sh geschrieben, nicht vom linuxdeploy-Plugin.
+
+export APPDIR="${APPDIR:-"$(dirname "$(realpath "$0")")"}"
+export GTK_DATA_PREFIX="$APPDIR"
+export GTK_THEME="${APPIMAGE_GTK_THEME:-Adwaita}"
+export XDG_DATA_DIRS="$APPDIR/usr/share:/usr/share:${XDG_DATA_DIRS:-}"
+export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas"
+export GI_TYPELIB_PATH="$APPDIR/usr/lib/girepository-1.0"
+export GTK_EXE_PREFIX="$APPDIR/usr"
+export GTK_PATH="$APPDIR/usr/lib/gtk-3.0"
+export GTK_IM_MODULE_FILE="$APPDIR/usr/lib/gtk-3.0/3.0.0/immodules.cache"
+
+# Tauri stuerzt mit dem Wayland-Backend ab (tauri#8541). X11 zu erzwingen kostet
+# aber XWayland; ohne DISPLAY bleibt GTK die Backend-Wahl selbst ueberlassen.
+if [ -n "${DISPLAY:-}" ]; then
+  export GDK_BACKEND=x11
+fi
+
+# WebKitGTKs DMABUF-Renderer bringt den Prozess auf NVIDIA-Treibern beim Start
+# zum Absturz (bekannt unter Arch/CachyOS). Der Software-Weg ist langsamer,
+# aber stabil; wer ihn abschalten will, setzt die Variable selbst.
+if [ -e /proc/driver/nvidia/version ] && [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER:-}" ]; then
+  export WEBKIT_DISABLE_DMABUF_RENDERER=1
+fi
+HOOK
+  chmod 755 "$HOOK_DIR/linuxdeploy-plugin-gtk.sh"
+}
+
+
 echo "==> Bibliotheken einsammeln"
 chmod -R a+rX "$APPDIR"
 DEPLOY=(env -u APPDIR -u APPIMAGE PATH="$TOOLS:$PATH" ARCH=x86_64 \
@@ -100,6 +138,9 @@ if ! "${DEPLOY[@]}" --plugin gtk; then
   echo "         danach gdk-pixbuf-query-loaders neu erzeugen und erneut bauen."
   "${DEPLOY[@]}"
 fi
+
+write_hook
+chmod -R a+rX "$APPDIR"
 
 # Nicht `linuxdeploy --output appimage`: das meldet "Success", schreibt die
 # Datei aber nicht, wenn es über das Plugin läuft. appimagetool direkt mit

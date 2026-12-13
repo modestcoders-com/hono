@@ -1,5 +1,43 @@
 # STATUS — HONO
 
+## ▶ Wiedereinstieg (Stand 2026-12-13, zuletzt: AppImage-Build)
+
+Letzter Stand: Tray, Schema v7 (Sichtbarkeit), Verzeichnis, NIP-04-DMs und Hinweis-Schlüssel
+sind gebaut und committet. Das AppImage `hono_0.4.0_amd64.AppImage` liegt frisch gebaut in
+`src-tauri/target/release/bundle/appimage/` und kopiert in `~/.local/bin/`.
+
+Offen:
+1. **NUC-Test**: das zweite Gerät stürzt beim Start ab. Das neue AppImage mit bedingtem
+   `GDK_BACKEND=x11` und dem NVIDIA-DMABUF-Schalter ist der Kandidat; stderr vom Start aus
+   dem Terminal ist die eigentliche Diagnose.
+2. Zwei-Geräte-Test DM + Gruppe (setzt Punkt 1 voraus).
+3. Versionen vereinheitlicht: `0.4.0` in package.json, Cargo.toml, tauri.conf.json;
+   Beschreibung „über Usenet und Nostr".
+4. Roadmap offen: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+
+## 2026-12-13 — AppImage: Hook reproduzierbar, Versionen vereinheitlicht
+
+Der Zusammenbau scheiterte zuletzt nur daran, dass eine laufende hono-Instanz die Zieldatei
+offen hielt („Text file busy"). Nach Beenden des Prozesses baut das Skript durch.
+
+Die beim Bauen aus dem GTK-Plugin stammenden Startprobleme stehen jetzt in `write_hook()` in
+`internal-notes/dev/build-appimage.sh`:
+
+- `GDK_BACKEND=x11` wird **nur** gesetzt, wenn `DISPLAY` existiert. Ohne XWayland (reines
+  Wayland) bricht GTK sonst beim Start mit „cannot open display" ab — das passt zum Absturz
+  auf dem zweiten Rechner.
+- Auf NVIDIA (`/proc/driver/nvidia/version`) wird `WEBKIT_DISABLE_DMABUF_RENDERER=1`
+  gesetzt, weil WebKitGTKs DMABUF-Renderer dort beim Start abstürzt (Arch/CachyOS).
+  Wer den Software-Weg nicht will, kann die Variable selbst vorbelegen.
+
+Paketabhängigkeiten: Nach `readelf -d` über alle mitgelieferten Bibliotheken bleibt als
+Systembedarf nur der übliche Unterbau (glibc, libstdc++, libX11, EGL/GBM, freetype,
+fontconfig, harfbuzz, gmp, expat, zlib). GTK und WebKit sind gebündelt. Ein fehlendes Paket
+ist damit als Absturzursache unwahrscheinlich.
+
+Geprüft: Build läuft durch, AppImage startet lokal (Schema v7; die Tray-Warnung von
+libayatana-appindicator ist harmlos), Hook liegt korrekt im AppDir.
+
 ## ▶ Wiedereinstieg (Stand 2026-11-15)
 
 Pause bis nach dem DeepVibe-Update. Nichts ist committet — alle Änderungen liegen im
