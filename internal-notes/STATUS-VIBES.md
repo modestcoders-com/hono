@@ -1,20 +1,37 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-13, zuletzt: Zufalls-Gruppen-IDs)
+## ▶ Wiedereinstieg (Stand 2026-12-13 abends, zuletzt: Zufalls-Gruppen-IDs)
 
 Gruppen-IDs werden beim Anlegen automatisch als `slug-xxxxxxxx` erzeugt, die ID steht hinter
 „ID selbst festlegen“, Listen zeigen die Kurzform mit Kopierknopf. Alles committet.
 
+**Erster Zwei-Geräte-Befund (Nutzer, 13.12. abends, ungeprüft):** Die auf dem Hauptrechner
+angelegte Gruppe tauchte im zweiten Client **nicht** auf, der Nutzer dieses Rechners aber
+schon als Kontaktkarte. Vor jeder Codeänderung prüfen, was davon erwartbar ist:
+
+- Kontaktkarte auf Gerät B = Profil (kind 0) von Gerät A kam an. Das ist plausibel, wenn B
+  einen Beitrag von A sieht (Autor → `nostr_fetch_profiles`).
+- Eine Gruppe erscheint auf B **nicht von allein**. B muss sie über die ID aus dem
+  Verzeichnis beitreten („Öffentliche Gruppen" → Hinzufügen) oder die ID direkt eintippen.
+  Erst dann nimmt B die ID in den `#h`-Filter auf. War die Gruppe öffentlich eingetragen,
+  sollte sie nach „Jetzt abgleichen" im Verzeichnis stehen.
+- Mögliche echte Fehler, falls das Verzeichnis den Eintrag nicht zeigt: Schreib-Relais
+  (`write_relays`) ≠ Lese-Relais, `public`-Häkchen nicht gesetzt, Publish abgelehnt (OK-Status
+  wird nirgends angezeigt), oder B hat den Abgleich noch nicht ausgelöst.
+
 Offen:
-1. **NUC-Test**: `libayatana-appindicator3` wird mitgebündelt, Tray-Ausfall stürzt nicht
-   mehr ab. Auf HESTIA mit dem neuen AppImage prüfen.
-2. Zwei-Geräte-Test DM + Gruppe (setzt Punkt 1 voraus).
-3. **Private Gruppen sind nur ungelistet, nicht geheim.** Wer die ID kennt, liest mit.
+1. Befund oben eingrenzen: Eintrag im Verzeichnis sichtbar? Wenn nein: Publish-Ergebnis
+   anzeigen (die `PublishOutcome`s werden verworfen).
+2. **Kontaktkarten** (Wunsch des Nutzers, noch nicht gebaut): Avatare werden dort nicht
+   angezeigt; Alias soll groß stehen, die verkürzte ID klein darunter.
+3. **NUC-Test**: `libayatana-appindicator3` ist mitgebündelt, Tray-Ausfall stürzt nicht mehr
+   ab. Auf HESTIA mit dem aktuellen AppImage prüfen.
+4. **Private Gruppen sind nur ungelistet, nicht geheim.** Wer die ID kennt, liest mit.
    Echte Zugangskontrolle bräuchte NIP-29 oder Gruppen-Verschlüsselung.
-4. Offene Designfrage: Erst-Publisher für eine Gruppen-ID festnageln (TOFU) und bei
+5. Offene Designfrage: Erst-Publisher für eine Gruppen-ID festnageln (TOFU) und bei
    abweichendem Schlüssel warnen? Bisher wird nur sichtbar gemacht, nicht verhindert.
-5. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
-6. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+6. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+7. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
 
 ## 2026-12-13 — Gruppen-IDs: Slug plus Zufall
 
