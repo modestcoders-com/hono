@@ -1,3 +1,5 @@
+###### [DE](./README.md) | [EN](./README_EN.md) | [ES](./README_ES.md) | [FR](./README_FR.md) | [RU](./README_RU.md) | [ZH](./README_ZH.md)
+
 # hono
 
 Chat-Client für Usenet und Nostr. Tauri 2 (Rust) + Vue 3.
