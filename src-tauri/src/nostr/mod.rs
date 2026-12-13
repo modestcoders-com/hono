@@ -121,6 +121,75 @@ pub fn now() -> u64 {
         .unwrap_or(0)
 }
 
+// ---------------------------------------------------------------- Gruppen-IDs
+
+/// Lesbare Zufallszeichen: Crockford-Base32 ohne i, l, o und u. Verwechselbare
+/// Zeichen fallen weg, und es entsteht kein Wort, das jemanden ärgert.
+const CROCKFORD: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
+
+/// Suffix-Länge. Acht Zeichen sind 40 Bit Zufall; eine Doppelung wird erst ab
+/// etwa einer Million Gruppen wahrscheinlich.
+const SUFFIX_LEN: usize = 8;
+
+/// Macht aus einem Anzeigenamen einen Slug: ASCII, klein, nur a-z, 0-9 und
+/// Bindestriche. Umlaute werden ausgeschrieben, alles andere zu '-' gefasst.
+pub fn slug_id(text: &str) -> String {
+    let mut out = String::new();
+    for ch in text.to_lowercase().chars() {
+        match ch {
+            'ä' => out.push_str("ae"),
+            'ö' => out.push_str("oe"),
+            'ü' => out.push_str("ue"),
+            'ß' => out.push_str("ss"),
+            'a'..='z' | '0'..='9' => out.push(ch),
+            // Akzente und Ähnliches: der Grundbuchstabe genügt.
+            'à' | 'á' | 'â' | 'ã' | 'å' => out.push('a'),
+            'è' | 'é' | 'ê' | 'ë' => out.push('e'),
+            'ì' | 'í' | 'î' | 'ï' => out.push('i'),
+            'ò' | 'ó' | 'ô' | 'õ' | 'ø' => out.push('o'),
+            'ù' | 'ú' | 'û' => out.push('u'),
+            'ç' => out.push('c'),
+            'ñ' => out.push('n'),
+            _ => out.push('-'),
+        }
+    }
+
+    // Mehrfache Trennzeichen zusammenfassen, an den Rändern entfernen.
+    let mut slug = String::with_capacity(out.len());
+    let mut last_dash = false;
+    for ch in out.chars() {
+        if ch == '-' {
+            if !last_dash {
+                slug.push('-');
+            }
+            last_dash = true;
+        } else {
+            slug.push(ch);
+            last_dash = false;
+        }
+    }
+    let slug = slug.trim_matches('-');
+    // 24 Zeichen genügen; die ID soll sich noch vorlesen lassen.
+    let slug: String = slug.chars().take(24).collect();
+    let slug = slug.trim_matches('-').to_string();
+    if slug.is_empty() {
+        "gruppe".to_string()
+    } else {
+        slug
+    }
+}
+
+/// Neue Gruppen-ID: sprechender Slug plus zufälliges Suffix, etwa
+/// `hono-welcome-k3m9p2q7`. Der Slug macht sie lesbar, der Zufall eindeutig.
+pub fn new_group_id(display_name: &str) -> String {
+    use rand::Rng;
+    let mut rng = rand::thread_rng();
+    let suffix: String = (0..SUFFIX_LEN)
+        .map(|_| CROCKFORD[rng.gen_range(0..CROCKFORD.len())] as char)
+        .collect();
+    format!("{}-{}", slug_id(display_name), suffix)
+}
+
 // ---------------------------------------------------------------- Schlüssel
 
 #[derive(Clone)]
@@ -330,6 +399,49 @@ pub fn group_tags(group: &str, reply_to: Option<&str>) -> Vec<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slug_ist_klein_und_ascii() {
+        assert_eq!(slug_id("Hono Willkommen"), "hono-willkommen");
+        assert_eq!(slug_id("Grüße & Kaffee"), "gruesse-kaffee");
+        assert_eq!(slug_id("  viele --- Bindestriche  "), "viele-bindestriche");
+        assert_eq!(slug_id("Café"), "cafe");
+        assert_eq!(slug_id("!!!"), "gruppe", "ohne Buchstaben bleibt ein Ersatzname");
+    }
+
+    #[test]
+    fn slug_wird_gekuerzt() {
+        let long = "a".repeat(80);
+        let slug = slug_id(&long);
+        assert_eq!(slug.len(), 24);
+        assert!(!slug.ends_with('-'));
+    }
+
+    #[test]
+    fn gruppen_id_hat_lesbaren_slug_und_zufallssuffix() {
+        let id = new_group_id("Hono Welcome");
+        let (slug, suffix) = id.rsplit_once('-').unwrap();
+        assert_eq!(slug, "hono-welcome");
+        assert_eq!(suffix.len(), 8);
+        assert!(suffix.chars().all(|c| CROCKFORD.contains(&(c as u8))));
+        assert!(
+            !suffix.contains(['i', 'l', 'o', 'u']),
+            "verwechselbare Zeichen sind ausgeschlossen"
+        );
+    }
+
+    #[test]
+    fn zwei_ids_sind_verschieden() {
+        let ids: std::collections::HashSet<String> =
+            (0..200).map(|_| new_group_id("test")).collect();
+        assert_eq!(ids.len(), 200, "200 Ziehungen dürfen sich nicht doppeln");
+    }
+
+    #[test]
+    fn gruppen_id_besteht_die_validierung() {
+        let id = new_group_id("Meine Gruppe");
+        assert!(crate::db::validate_group_id(&id).is_ok());
+    }
 
     #[test]
     fn event_id_haengt_am_inhalt() {

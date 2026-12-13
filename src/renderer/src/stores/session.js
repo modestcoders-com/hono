@@ -245,6 +245,29 @@ export async function createNostrGroup({ name, displayName, description, public:
   return channel
 }
 
+/// Schlägt eine Gruppen-ID vor: Slug aus dem Anzeigenamen plus Zufallssuffix.
+/// Rechnet lokal in Rust, ohne Netz.
+export async function suggestGroupId(displayName) {
+  if (!isDesktop) {
+    // Browser-Entwicklungsmodus: gleiche Form, nur ohne echten Zufall.
+    const slug = String(displayName || '')
+      .toLowerCase()
+      .replace(/[äöüß]/g, ch => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[ch])
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24) || 'gruppe'
+    return `${slug}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`
+  }
+  return invoke('nostr_new_group_id', { displayName: displayName || null })
+}
+
+/// Kurzform einer Gruppen-ID für Listen: `…-k3m9p2q7`. Die vollständige ID
+/// bleibt in den Details; hier zählt nur, was zwei Gruppen unterscheidet.
+export function shortGroupId(id) {
+  if (!id || id.length <= 12) return id
+  return `…${id.slice(-9)}`
+}
+
 export async function joinNostrGroup(name) {
   const channel = await invoke('nostr_join_group', { name })
   await refreshChannels()
@@ -798,7 +821,6 @@ export async function loadDirectory({ refresh = false } = {}) {
 
     const posts = await db.listPosts(channel.id)
     const entries = new Map()
-    const publishers = new Map()
     for (const post of posts) {
       let data
       try {
@@ -808,9 +830,6 @@ export async function loadDirectory({ refresh = false } = {}) {
       }
       if (!data || typeof data.id !== 'string' || !data.id.trim()) continue
       const id = data.id
-
-      if (!publishers.has(id)) publishers.set(id, new Set())
-      if (post.author_address) publishers.get(id).add(post.author_address)
 
       const current = entries.get(id)
       // Später geschriebene Einträge überschreiben ältere; bei gleichem
@@ -827,16 +846,24 @@ export async function loadDirectory({ refresh = false } = {}) {
       })
     }
 
-    const fetched = [...entries.values()]
-      .filter(entry => !BUILTIN_DIRECTORY.some(builtin => builtin.id === entry.id))
-      .map(entry => ({
-        ...entry,
-        // Mehrere Schlüssel behaupten dieselbe ID: das ist keine Verwechslung,
-        // sondern sichtbar gemachter Namensstreit. Bewusst nicht verstecken.
-        disputed: (publishers.get(entry.id)?.size || 0) > 1,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    const fetched = [...entries.values()].filter(
+      entry => !BUILTIN_DIRECTORY.some(builtin => builtin.id === entry.id),
+    )
 
+    // Namensstreit: derselbe Anzeigename mit verschiedenen IDs. Das ist der
+    // realistische Fall – IDs sind zufällig, Namen sind es nicht. Beide bleiben
+    // sichtbar, damit man am Herausgeber erkennt, welcher gemeint ist.
+    const byName = new Map()
+    for (const entry of fetched) {
+      const key = entry.name.trim().toLowerCase()
+      if (!byName.has(key)) byName.set(key, new Set())
+      byName.get(key).add(entry.id)
+    }
+    for (const entry of fetched) {
+      entry.disputed = byName.get(entry.name.trim().toLowerCase()).size > 1
+    }
+
+    fetched.sort((a, b) => a.name.localeCompare(b.name, 'de'))
     session.directory = [...builtins, ...fetched]
     return session.directory
   } catch {

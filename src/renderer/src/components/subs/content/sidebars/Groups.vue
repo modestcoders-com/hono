@@ -7,6 +7,8 @@ import {
   fetchServerGroups,
   isBlocked,
   joinNostrGroup,
+  shortGroupId,
+  suggestGroupId,
   visibleChannels,
   openView,
   selectChannel,
@@ -27,6 +29,9 @@ const groupName = ref('')
 const groupDisplay = ref('')
 const groupAbout = ref('')
 const groupPublic = ref(true)
+const idAdvanced = ref(false)
+// Sobald jemand die ID selbst anfasst, wird sie nicht mehr automatisch ersetzt.
+const idTouched = ref(false)
 const channels = computed(() => visibleChannels.value)
 
 const joinId = ref('')
@@ -40,23 +45,46 @@ async function hide(group) {
   hiddenCount.value += 1
 }
 
+/// Vorschlag aus dem Anzeigenamen. Neue Zufallsziffern bei jedem Aufruf.
+async function suggestId() {
+  try {
+    groupName.value = await suggestGroupId(groupDisplay.value.trim())
+    idTouched.value = false
+  } catch (error) {
+    createError.value = error?.message || String(error)
+  }
+}
+
+async function onDisplayBlur() {
+  if (!idTouched.value && !groupName.value.trim() && groupDisplay.value.trim()) {
+    await suggestId()
+  }
+}
+
 async function createGroup() {
   createError.value = ''
-  if (!groupName.value.trim()) {
-    createError.value = t('groups.idMissing')
+  // Anzeigename ist der Normalfall. Wer nur eine ID eintippt, bekommt sie als
+  // Anzeigenamen – besser als eine leere Gruppe.
+  const display = groupDisplay.value.trim() || groupName.value.trim()
+  if (!display) {
+    createError.value = t('groups.displayMissing')
     return
   }
   creating.value = true
   try {
+    // Ohne eigene ID entsteht sie aus dem Anzeigenamen plus Zufallssuffix.
+    if (!groupName.value.trim()) await suggestId()
     await createNostrGroup({
       name: groupName.value.trim(),
-      displayName: groupDisplay.value.trim(),
+      displayName: display,
       description: groupAbout.value.trim(),
       public: groupPublic.value,
     })
     groupName.value = ''
     groupDisplay.value = ''
     groupAbout.value = ''
+    idAdvanced.value = false
+    idTouched.value = false
     showNostrForm.value = false
   } catch (error) {
     createError.value = error?.message || String(error)
@@ -142,7 +170,8 @@ async function open(channel) {
               class="visibility-badge"
               :class="channel.visibility"
             >{{ channel.visibility === 'private' ? t('groups.private') : t('groups.public') }}</span>
-            {{ channel.name }}
+            <code v-if="channel.transport === 'nostr'" :title="channel.name">{{ shortGroupId(channel.name) }}</code>
+            <template v-else>{{ channel.name }}</template>
           </p>
         </div>
         <button
@@ -168,9 +197,35 @@ async function open(channel) {
     </div>
 
     <div v-if="session.transport === 'nostr' && showNostrForm" class="nostr-form">
-      <input v-model="groupName" class="form-control" type="text" :placeholder="t('groups.idPlaceholder')" />
-      <input v-model="groupDisplay" class="form-control" type="text" :placeholder="t('groups.displayNamePlaceholder')" />
+      <input
+        v-model="groupDisplay"
+        class="form-control"
+        type="text"
+        :placeholder="t('groups.displayNamePlaceholder')"
+        @blur="onDisplayBlur"
+      />
       <input v-model="groupAbout" class="form-control" type="text" :placeholder="t('groups.aboutPlaceholder')" />
+
+      <div class="group-id-row">
+        <code class="group-id-chip" :title="groupName">{{ groupName || t('groups.idPending') }}</code>
+        <button class="btn btn-default btn-mini" type="button" @click="suggestId">
+          <span class="icon icon-arrows-ccw" /> {{ t('groups.reroll') }}
+        </button>
+      </div>
+      <button class="group-id-toggle" type="button" @click="idAdvanced = !idAdvanced">
+        {{ idAdvanced ? '−' : '+' }} {{ t('groups.idAdvanced') }}
+      </button>
+      <template v-if="idAdvanced">
+        <input
+          v-model="groupName"
+          class="form-control"
+          type="text"
+          :placeholder="t('groups.idPlaceholder')"
+          @input="idTouched = true"
+        />
+        <p class="group-hint">{{ t('groups.idHint') }}</p>
+      </template>
+
       <label class="form-check">
         <input v-model="groupPublic" type="checkbox" />
         <span>{{ t('groups.publicEntry') }}</span>

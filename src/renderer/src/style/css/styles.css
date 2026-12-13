@@ -2283,6 +2283,66 @@ textarea:disabled {
   color: var(--hono-muted);
 }
 
+.directory-id-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.directory-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--hono-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--hono-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.directory-copy:hover {
+  background: var(--hono-bg-hover);
+  color: var(--hono-text);
+}
+
+/* Gruppen-ID im Anlege-Formular */
+.group-id-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.group-id-chip {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--hono-border);
+  border-radius: 4px;
+  background: var(--hono-bg-soft);
+  font-size: 10px;
+  color: var(--hono-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-id-toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hono-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.group-id-toggle:hover {
+  color: var(--hono-text);
+}
+
 .directory-card-text p {
   margin: 4px 0 0;
   font-size: 11px;

@@ -752,6 +752,13 @@ async fn nostr_export_identity(app: tauri::AppHandle) -> Result<String, String> 
         .ok_or_else(|| "Keine Identität vorhanden".to_string())
 }
 
+/// Schlägt eine Gruppen-ID vor: lesbarer Slug aus dem Anzeigenamen plus
+/// zufälliges Suffix. Rein lokal, ohne Netz.
+#[tauri::command]
+fn nostr_new_group_id(display_name: Option<String>) -> String {
+    nostr::new_group_id(display_name.as_deref().unwrap_or(""))
+}
+
 #[tauri::command]
 async fn nostr_create_group(
     app: tauri::AppHandle,
@@ -1697,6 +1704,7 @@ pub fn run() {
             nostr_import_identity,
             nostr_export_identity,
             nostr_create_group,
+            nostr_new_group_id,
             nostr_join_group,
             nostr_post,
             nostr_restart,

@@ -5,10 +5,12 @@ import {
   joinNostrGroup,
   loadDirectory,
   session,
+  shortGroupId,
 } from '../../../../stores/session.js'
 
 const loading = ref(false)
 const error = ref('')
+const copiedId = ref('')
 
 const entries = computed(() => session.directory)
 
@@ -19,6 +21,26 @@ function joined(id) {
 function shortKey(value) {
   if (!value) return ''
   return `${value.slice(0, 10)}…${value.slice(-4)}`
+}
+
+async function copyId(id) {
+  try {
+    await navigator.clipboard.writeText(id)
+  } catch {
+    // Ohne Clipboard-Berechtigung: klassischer Weg über ein Hilfsfeld.
+    const area = document.createElement('textarea')
+    area.value = id
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    document.execCommand('copy')
+    area.remove()
+  }
+  copiedId.value = id
+  setTimeout(() => {
+    if (copiedId.value === id) copiedId.value = ''
+  }, 1500)
 }
 
 async function refresh() {
@@ -84,7 +106,18 @@ onMounted(refresh)
                   {{ t('directory.disputed') }}
                 </span>
               </div>
-              <code class="directory-id">{{ entry.id }}</code>
+              <div class="directory-id-row">
+                <code class="directory-id" :title="entry.id">{{ shortGroupId(entry.id) }}</code>
+                <button
+                  class="directory-copy"
+                  type="button"
+                  :title="t('directory.copy')"
+                  @click="copyId(entry.id)"
+                >
+                  <span :class="copiedId === entry.id ? 'icon icon-check' : 'icon icon-docs'" />
+                  {{ copiedId === entry.id ? t('directory.copied') : t('directory.copy') }}
+                </button>
+              </div>
               <p v-if="entry.about">{{ entry.about }}</p>
               <p v-if="entry.publisher" class="directory-publisher">
                 {{ t('directory.by', { key: shortKey(entry.publisher) }) }}

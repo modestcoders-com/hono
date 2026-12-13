@@ -1,13 +1,13 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-13, zuletzt: Verzeichnis, Abgleich, Namensstreit)
+## ▶ Wiedereinstieg (Stand 2026-12-13, zuletzt: Zufalls-Gruppen-IDs)
 
-Das Verzeichnis funktioniert wieder, die Standardgruppen stehen darin, und „Jetzt abgleichen“
-gibt es im Tray und im Hamburger-Menü. Alles committet, AppImage gebaut.
+Gruppen-IDs werden beim Anlegen automatisch als `slug-xxxxxxxx` erzeugt, die ID steht hinter
+„ID selbst festlegen“, Listen zeigen die Kurzform mit Kopierknopf. Alles committet.
 
 Offen:
-1. **NUC-Test**: `libayatana-appindicator3` wird jetzt mitgebündelt, Tray-Ausfall stürzt
-   nicht mehr ab. Auf HESTIA mit dem neuen AppImage prüfen.
+1. **NUC-Test**: `libayatana-appindicator3` wird mitgebündelt, Tray-Ausfall stürzt nicht
+   mehr ab. Auf HESTIA mit dem neuen AppImage prüfen.
 2. Zwei-Geräte-Test DM + Gruppe (setzt Punkt 1 voraus).
 3. **Private Gruppen sind nur ungelistet, nicht geheim.** Wer die ID kennt, liest mit.
    Echte Zugangskontrolle bräuchte NIP-29 oder Gruppen-Verschlüsselung.
@@ -15,6 +15,36 @@ Offen:
    abweichendem Schlüssel warnen? Bisher wird nur sichtbar gemacht, nicht verhindert.
 5. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
 6. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+
+## 2026-12-13 — Gruppen-IDs: Slug plus Zufall
+
+**Entscheidung des Nutzers:** ID nicht verschlüsseln (die ID steht im Klartext in jedem
+`h["…"]`-Tag; Verschlüsselung würde die Gruppe für Relais und fremde Clients unauffindbar
+machen), sondern randomisieren. Kein `SHA256(Name+Zeit)` — Hash aus öffentlichen Eingaben
+ist vorhersagbar, und der Anzeigename ist lokalisiert und änderbar.
+
+**Umgesetzt:**
+- `nostr::slug_id()` und `nostr::new_group_id()`: Umlaute ausgeschrieben, ASCII-Kleinbuchstaben,
+  max. 24 Zeichen Slug, Suffix aus 8 Zeichen Crockford-Base32 (ohne i/l/o/u) aus
+  `rand::thread_rng()` = 40 Bit. Beispiel `hono-welcome-k3m9p2q7`.
+- Kommando `nostr_new_group_id` (rein lokal, ohne Netz) und `suggestGroupId()` im Store.
+- Anlege-Formular: Anzeigename zuerst, ID als Chip darunter mit „Neu würfeln“, die ID-Eingabe
+  erst hinter „ID selbst festlegen“. Wer die ID anfasst, verhindert das automatische Ersetzen
+  (`idTouched`). Ohne Anzeigename gilt die eingetippte ID als Anzeigename.
+- Anzeige: `shortGroupId()` = `…-k3m9p2q7` in Gruppenliste und Verzeichnis, vollständige ID im
+  `title`; im Verzeichnis zusätzlich Kopierknopf (Clipboard-API, Fallback über Hilfsfeld).
+- Namensstreit prüft jetzt **gleichen Anzeigenamen bei verschiedener ID** (vorher: gleiche ID,
+  verschiedene Schlüssel — das passiert mit Zufalls-IDs praktisch nie). Hinweistext angepasst.
+
+**Warum das reicht und wo die Grenze bleibt:** Zufall schützt gegen Versehen und gegen
+Unbekannte, nicht gegen einen gezielten Angreifer, der denselben *Namen* mit eigener ID
+anlegt. Das bleibt sichtbar (Herausgeber je Eintrag, Streit-Markierung, Autor je Beitrag).
+
+**Geprüft:** 67 Rust-Tests (neu: 5× Slug/ID, u. a. 200 Ziehungen ohne Doppelung, Crockford-
+Zeichen, Längenbegrenzung); `check-locales.mjs` grün; Frontend-Build; Start mit DB-Kopie
+unter `XDG_DATA_HOME=/tmp/hono-idtest`.
+**Nicht geprüft:** Das Formular per Klick (keine Eingabe-Automatik für Wayland) und eine
+wirklich angelegte Gruppe — das würde mit der echten Identität auf die Relais schreiben.
 
 ## 2026-12-13 — Verzeichnis erreichbar, Abgleich, doppelte Gruppen-IDs
 
