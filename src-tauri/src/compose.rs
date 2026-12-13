@@ -105,6 +105,7 @@ mod tests {
             last_article: 0,
             transport: "nntp".into(),
             scope: "group".into(),
+            visibility: "public".into(),
         }
     }
 
@@ -270,6 +271,7 @@ mod wire_tests {
             last_article: 0,
             transport: "nntp".into(),
             scope: "group".into(),
+            visibility: "public".into(),
         };
         let profile = Profile {
             alias: "Modest".into(),

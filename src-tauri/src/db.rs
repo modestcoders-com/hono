@@ -12,7 +12,7 @@ pub struct DbState {
     pub conn: Mutex<Connection>,
 }
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 
 const V2_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS profile (
@@ -122,6 +122,12 @@ CREATE TABLE IF NOT EXISTS reactions (
 /// Ab v6: Profile werden zwischengespeichert, aber die Kontaktliste speist sich
 /// nur aus Menschen, die tatsächlich in den eigenen Gruppen geschrieben haben.
 /// Vorher landeten 200 Fremdprofile von öffentlichen Relais in der Liste.
+/// Ab v7: Sichtbarkeit von Gruppen. `private` heißt: nicht im Verzeichnis,
+/// wird nur über Direktnachricht weitergegeben. Die Inhalte bleiben lesbar,
+/// wer die Gruppen-ID kennt.
+const V7_SCHEMA: &str = r#"
+"#;
+
 const V6_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS profile_cache (
     pubkey     TEXT PRIMARY KEY,
@@ -194,8 +200,11 @@ pub struct Channel {
     pub last_article: i64,
     /// `nntp` oder `nostr`.
     pub transport: String,
-    /// `group`, `personal` (eigene Pinnwand) oder `directory` (Gruppenverzeichnis).
+    /// `group`, `personal` (eigene Pinnwand), `directory` (Gruppenverzeichnis)
+    /// oder `dm` (Direktnachricht).
     pub scope: String,
+    /// `public` oder `private`.
+    pub visibility: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -261,6 +270,9 @@ pub fn init(conn: &mut Connection) -> rusqlite::Result<i64> {
     }
     if version < 6 {
         migrate_to_v6(conn)?;
+    }
+    if version < 7 {
+        migrate_to_v7(conn)?;
     }
     Ok(SCHEMA_VERSION)
 }
@@ -359,6 +371,21 @@ fn migrate_to_v4(conn: &mut Connection) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
     tx.execute_batch(V4_SCHEMA)?;
     tx.pragma_update(None, "user_version", 4)?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn migrate_to_v7(conn: &mut Connection) -> rusqlite::Result<()> {
+    let needs_column = !column_exists(conn, "channels", "visibility")?;
+
+    let tx = conn.transaction()?;
+    if needs_column {
+        tx.execute_batch(
+            "ALTER TABLE channels ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'",
+        )?;
+    }
+    tx.execute_batch(V7_SCHEMA)?;
+    tx.pragma_update(None, "user_version", 7)?;
     tx.commit()?;
     Ok(())
 }
@@ -509,6 +536,7 @@ fn row_to_channel(row: &rusqlite::Row<'_>) -> rusqlite::Result<Channel> {
     let display: Option<String> = row.get(2)?;
     let transport: Option<String> = row.get(6)?;
     let scope: Option<String> = row.get(7)?;
+    let visibility: Option<String> = row.get(8)?;
     Ok(Channel {
         id: row.get(0)?,
         display_name: display
@@ -520,6 +548,7 @@ fn row_to_channel(row: &rusqlite::Row<'_>) -> rusqlite::Result<Channel> {
         last_article: row.get(5)?,
         transport: transport.unwrap_or_else(|| "nntp".into()),
         scope: scope.unwrap_or_else(|| "group".into()),
+        visibility: visibility.unwrap_or_else(|| "public".into()),
     })
 }
 
@@ -529,9 +558,9 @@ pub fn list_channels_inner(conn: &Connection) -> rusqlite::Result<Vec<Channel>> 
 
 fn list_channels_query(conn: &Connection, include_unsubscribed: bool) -> rusqlite::Result<Vec<Channel>> {
     let sql = if include_unsubscribed {
-        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope FROM channels ORDER BY name"
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility FROM channels ORDER BY name"
     } else {
-        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope FROM channels WHERE subscribed = 1 ORDER BY name"
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility FROM channels WHERE subscribed = 1 ORDER BY name"
     };
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map([], row_to_channel)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -555,7 +584,7 @@ pub fn subscribe_channel_inner(
     description: Option<&str>,
     transport: &str,
 ) -> Result<Channel, String> {
-    subscribe_channel_scoped(conn, name, display_name, description, transport, "group")
+    subscribe_channel_full(conn, name, display_name, description, transport, "group", "public")
 }
 
 pub fn subscribe_channel_scoped(
@@ -565,6 +594,19 @@ pub fn subscribe_channel_scoped(
     description: Option<&str>,
     transport: &str,
     scope: &str,
+) -> Result<Channel, String> {
+    subscribe_channel_full(conn, name, display_name, description, transport, scope, "public")
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn subscribe_channel_full(
+    conn: &Connection,
+    name: &str,
+    display_name: Option<&str>,
+    description: Option<&str>,
+    transport: &str,
+    scope: &str,
+    visibility: &str,
 ) -> Result<Channel, String> {
     let name = name.trim().to_string();
     if name.is_empty() {
@@ -578,20 +620,21 @@ pub fn subscribe_channel_scoped(
     }
 
     conn.execute(
-        "INSERT INTO channels (name, display_name, description, subscribed, transport, scope)
-         VALUES (?1, ?2, ?3, 1, ?4, ?5)
+        "INSERT INTO channels (name, display_name, description, subscribed, transport, scope, visibility)
+         VALUES (?1, ?2, ?3, 1, ?4, ?5, ?6)
          ON CONFLICT(name) DO UPDATE SET
              subscribed = 1,
              transport = excluded.transport,
              scope = excluded.scope,
+             visibility = excluded.visibility,
              display_name = COALESCE(excluded.display_name, channels.display_name),
              description = COALESCE(excluded.description, channels.description)",
-        params![name, display_name, description, transport, scope],
+        params![name, display_name, description, transport, scope, visibility],
     )
     .map_err(|e| e.to_string())?;
 
     conn.query_row(
-        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope FROM channels WHERE name = ?1",
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility FROM channels WHERE name = ?1",
         params![name],
         row_to_channel,
     )
@@ -605,6 +648,7 @@ pub fn db_subscribe_channel(
     display_name: Option<String>,
     description: Option<String>,
     transport: Option<String>,
+    visibility: Option<String>,
 ) -> Result<Channel, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let transport = match transport.as_deref().map(str::trim) {
@@ -612,12 +656,18 @@ pub fn db_subscribe_channel(
         Some("nntp") | None => "nntp",
         Some(other) => return Err(format!("Unbekannter Transport: {other}")),
     };
-    subscribe_channel_inner(
+    let visibility = match visibility.as_deref().map(str::trim) {
+        Some("private") => "private",
+        _ => "public",
+    };
+    subscribe_channel_full(
         &conn,
         &name,
         display_name.as_deref(),
         description.as_deref(),
         transport,
+        "group",
+        visibility,
     )
 }
 
@@ -631,7 +681,7 @@ pub fn db_unsubscribe_channel(state: tauri::State<DbState>, id: i64) -> Result<(
 
 pub fn load_channel(conn: &Connection, id: i64) -> rusqlite::Result<Option<Channel>> {
     conn.query_row(
-        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope FROM channels WHERE id = ?1",
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility FROM channels WHERE id = ?1",
         params![id],
         row_to_channel,
     )
@@ -1079,7 +1129,7 @@ pub fn db_unblock_group(state: tauri::State<DbState>, pattern: String) -> Result
 pub fn personal_channel(conn: &Connection, public_key: &str) -> rusqlite::Result<Channel> {
     let existing: Option<Channel> = conn
         .query_row(
-            "SELECT id, name, display_name, description, subscribed, last_article, transport, scope
+            "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
              FROM channels WHERE scope = 'personal' ORDER BY id LIMIT 1",
             [],
             row_to_channel,
@@ -1094,7 +1144,7 @@ pub fn personal_channel(conn: &Connection, public_key: &str) -> rusqlite::Result
             )?;
         }
         return conn.query_row(
-            "SELECT id, name, display_name, description, subscribed, last_article, transport, scope
+            "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
              FROM channels WHERE id = ?1",
             params![channel.id],
             row_to_channel,
@@ -1108,16 +1158,64 @@ pub fn personal_channel(conn: &Connection, public_key: &str) -> rusqlite::Result
     )?;
 
     conn.query_row(
-        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
          FROM channels WHERE scope = 'personal' ORDER BY id LIMIT 1",
         [],
         row_to_channel,
     )
 }
 
+/// Ein Kanal je Gesprächspartner. Der Name ist der Pubkey des Gegenübers,
+/// damit er eindeutig bleibt; der Anzeigename kommt aus dem Adressbuch.
+pub fn dm_channel(
+    conn: &Connection,
+    counterpart: &str,
+    display_name: Option<&str>,
+) -> rusqlite::Result<Channel> {
+    let counterpart = counterpart.trim();
+    if let Some(existing) = conn
+        .query_row(
+            "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
+             FROM channels WHERE scope = 'dm' AND name = ?1",
+            params![counterpart],
+            row_to_channel,
+        )
+        .optional()?
+    {
+        if let Some(name) = display_name.filter(|n| !n.trim().is_empty()) {
+            if existing.display_name != name {
+                conn.execute(
+                    "UPDATE channels SET display_name = ?2 WHERE id = ?1",
+                    params![existing.id, name],
+                )?;
+                return conn.query_row(
+                    "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
+                     FROM channels WHERE id = ?1",
+                    params![existing.id],
+                    row_to_channel,
+                );
+            }
+        }
+        return Ok(existing);
+    }
+
+    conn.execute(
+        "INSERT INTO channels (name, display_name, description, subscribed, transport, scope, visibility)
+         VALUES (?1, ?2, '', 1, 'nostr', 'dm', 'private')",
+        params![counterpart, display_name.unwrap_or(counterpart)],
+    )?;
+
+    conn.query_row(
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
+         FROM channels WHERE scope = 'dm' AND name = ?1",
+        params![counterpart],
+        row_to_channel,
+    )
+}
+
 pub fn group_channels(conn: &Connection) -> rusqlite::Result<Vec<Channel>> {
     let mut stmt = conn.prepare(
-        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility
          FROM channels WHERE subscribed = 1 AND scope = 'group' ORDER BY name",
     )?;
     let rows = stmt.query_map([], row_to_channel)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -1312,7 +1410,7 @@ mod tests {
     fn migration_uebernimmt_das_profil() {
         let mut conn = legacy_connection();
         let version = init(&mut conn).unwrap();
-        assert_eq!(version, 6);
+        assert_eq!(version, 7);
 
         let profile = load_profile(&conn).unwrap();
         assert_eq!(profile.alias, "alter-name");
@@ -1325,7 +1423,7 @@ mod tests {
         let stored: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(stored, 6);
+        assert_eq!(stored, 7);
 
         // v1 -> v2 -> v3 in einem Rutsch
         assert!(table_exists(&conn, "relays").unwrap());
@@ -1448,7 +1546,7 @@ mod v3_tests {
     #[test]
     fn migration_ergaenzt_transport_und_nostr_tabellen() {
         let mut conn = v2_connection();
-        assert_eq!(init(&mut conn).unwrap(), 6);
+        assert_eq!(init(&mut conn).unwrap(), 7);
 
         let channel = load_channel(&conn, 1).unwrap().unwrap();
         assert_eq!(channel.name, "alt.hono.test");
@@ -1458,7 +1556,7 @@ mod v3_tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 6);
+        assert_eq!(version, 7);
 
         assert!(table_exists(&conn, "relays").unwrap());
         assert!(table_exists(&conn, "nostr_identity").unwrap());
@@ -1532,11 +1630,12 @@ mod blocklist_tests {
     #[test]
     fn migration_legt_blockliste_an() {
         let mut conn = Connection::open_in_memory().unwrap();
-        assert_eq!(init(&mut conn).unwrap(), 6);
+        assert_eq!(init(&mut conn).unwrap(), 7);
         assert!(table_exists(&conn, "blocked_groups").unwrap());
         assert!(table_exists(&conn, "reactions").unwrap());
         assert!(table_exists(&conn, "app_meta").unwrap());
         assert!(table_exists(&conn, "profile_cache").unwrap());
+        assert!(column_exists(&conn, "channels", "visibility").unwrap());
     }
 }
 
@@ -1824,5 +1923,54 @@ mod isolation_tests {
         let summary = reactions_for(&conn, post_id, "ich").unwrap();
         assert_eq!(summary[0].count, 1);
         assert!(!summary[0].mine, "fremde Reaktion ist nicht meine");
+    }
+}
+
+#[cfg(test)]
+mod dm_tests {
+    use super::*;
+
+    fn setup() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        init(&mut conn).unwrap();
+        conn
+    }
+
+    #[test]
+    fn dm_kanal_wird_einmal_angelegt_und_bleibt_privat() {
+        let conn = setup();
+        let peer = "ab".repeat(32);
+
+        let first = dm_channel(&conn, &peer, Some("Alice")).unwrap();
+        let second = dm_channel(&conn, &peer, None).unwrap();
+
+        assert_eq!(first.id, second.id, "kein zweiter Kanal fürs selbe Gegenüber");
+        assert_eq!(first.scope, "dm");
+        assert_eq!(first.visibility, "private");
+        assert_eq!(second.display_name, "Alice", "Name bleibt erhalten");
+    }
+
+    #[test]
+    fn dm_kanal_erscheint_nicht_bei_den_gruppen() {
+        let conn = setup();
+        let peer = "cd".repeat(32);
+        dm_channel(&conn, &peer, Some("Bob")).unwrap();
+        subscribe_channel_inner(&conn, "echte-gruppe", None, None, "nostr").unwrap();
+
+        let groups = group_channels(&conn).unwrap();
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].name, "echte-gruppe");
+    }
+
+    #[test]
+    fn dm_name_wird_nachgetragen_wenn_bekannt() {
+        let conn = setup();
+        let peer = "ef".repeat(32);
+        let first = dm_channel(&conn, &peer, None).unwrap();
+        assert_eq!(first.display_name, peer, "ohne Namen steht der Schlüssel darin");
+
+        let named = dm_channel(&conn, &peer, Some("Carol")).unwrap();
+        assert_eq!(named.display_name, "Carol");
+        assert_eq!(named.id, first.id);
     }
 }

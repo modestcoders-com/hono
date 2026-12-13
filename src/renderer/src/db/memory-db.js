@@ -42,7 +42,7 @@ export class MemoryDB {
     return this.channels.filter(c => c.subscribed)
   }
 
-  async subscribeChannel(name, displayName = null, description = null, transport = 'nntp') {
+  async subscribeChannel(name, displayName = null, description = null, transport = 'nntp', visibility = 'public') {
     const existing = this.channels.find(c => c.name === name)
     if (existing) {
       existing.subscribed = true
@@ -58,6 +58,8 @@ export class MemoryDB {
       subscribed: true,
       last_article: 0,
       transport,
+      scope: 'group',
+      visibility,
     }
     this.channels.push(channel)
     return { ...channel }

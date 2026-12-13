@@ -2156,3 +2156,134 @@ textarea:disabled {
   flex: none;
   margin-top: 1px;
 }
+
+/* ------------------------------------------------------------ Verzeichnis und Sichtbarkeit */
+
+.visibility-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  background: var(--hono-bg-hover);
+  color: var(--hono-muted);
+}
+
+.visibility-badge.private {
+  background: rgba(200, 120, 60, 0.16);
+  color: #a35f28;
+}
+
+:root[data-theme='dark'] .visibility-badge.private {
+  background: rgba(226, 160, 96, 0.16);
+  color: #e2a060;
+}
+
+.directory-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 6px;
+}
+
+.directory-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hono-border);
+  border-radius: 8px;
+  background: var(--hono-bg-elevated);
+}
+
+.directory-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.directory-card-text strong {
+  display: block;
+  font-size: 13px;
+}
+
+.directory-id {
+  display: inline-block;
+  margin: 2px 0 0;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hono-bg-soft);
+  font-size: 10px;
+  color: var(--hono-muted);
+}
+
+.directory-card-text p {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--hono-muted);
+  white-space: normal;
+}
+
+.directory-joined {
+  flex: none;
+  font-size: 11px;
+  color: var(--hono-ok);
+}
+
+.directory-note {
+  margin-top: 10px;
+}
+
+/* Fester Knopf am Fuß der Gruppen-Sidebar */
+.groups-footer {
+  margin-top: auto;
+  padding: 8px;
+  border-top: 1px solid var(--hono-border);
+  background: var(--hono-bg-soft);
+}
+
+.groups-footer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--hono-border-strong);
+  border-radius: 6px;
+  background: var(--hono-bg-elevated);
+  color: var(--hono-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.groups-footer-btn:hover {
+  border-color: var(--hono-accent);
+  color: var(--hono-accent);
+}
+
+/* Kontaktkarten und Direktnachricht */
+.contact-card {
+  cursor: pointer;
+}
+
+.contact-card:hover {
+  background: var(--hono-bg-hover);
+}
+
+.post-dm {
+  margin-left: 4px;
+  padding: 0 3px;
+  border: none;
+  background: transparent;
+  color: var(--hono-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.post-dm:hover {
+  color: var(--hono-accent);
+}

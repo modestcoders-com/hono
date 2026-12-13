@@ -120,7 +120,7 @@ Sprachen: de (Quelle), en, fr, ru, es, zh-Hans. Umsetzung und Fallstricke stehen
 - [x] Fünf Sprachdateien durch Minions füllen, je ein Agent pro Datei
 - [x] Prüfskript: `internal-notes/dev/check-locales.mjs`
 - [x] Layout mit Russisch und Chinesisch geprüft
-- [ ] Muttersprachliche Durchsicht vor einem Release
+- [ ] Muttersprachliche Durchsicht vor einem Release (22 Schlüssel kamen am 13.12. dazu)
 - [ ] Rust-Fehlertexte auf Codes umstellen (zweite Stufe)
 - [ ] Font-Fallback für Chinesisch auf Systemen ohne CJK-Schrift
 
@@ -151,3 +151,26 @@ Sprachen: de (Quelle), en, fr, ru, es, zh-Hans. Umsetzung und Fallstricke stehen
 - Optik: Photon (gesetzt)
 - Aufbau: Einzel- und Gruppenchats in der bestehenden Anordnung (gesetzt)
 - Provider für echte End-to-End-Tests: offen
+
+## Phase 7 — Öffentliche Gruppen und Privatnachrichten (beschlossen 2026-12-13)
+
+Ziel: Gruppen sind entweder **öffentlich** (im Verzeichnis gelistet, für alle
+beitretbar) oder **privat** (nur über Direktnachricht weitergegeben). Dazu
+Direktnachrichten zwischen Personen.
+
+- [x] Tray: Schließen und Minimieren legen die App ins Tray, „Beenden" im Tray beendet
+- [x] Schema v7: `channels.visibility` (`public`/`private`)
+- [x] Beim Anlegen: Checkbox setzt `visibility`; nur `public` erzeugt einen Verzeichniseintrag
+- [x] Badge `public`/`private` unter „Abonniert"
+- [x] Fester Knopf am unteren Rand der Gruppen-Sidebar → öffnet das Verzeichnis
+- [x] Verzeichnis als eigene Hauptansicht: Name, ID, Beschreibung, „+" zum Abonnieren
+- [x] Direktnachrichten: NIP-04 (kind 4), Kanal mit `scope = 'dm'` je Gegenüber
+- [x] Kontakte als Karten (Avatar, Alias, Kurzbeschreibung), Klick öffnet den Chat
+- [x] Knopf neben den Userdaten eines Beitrags → Direktnachricht an diesen Autor
+- [x] Hinweis-Schlüssel für `hono-announce` in den Einstellungen (leer = alles zeigen)
+
+**Ehrliche Grenze:** „Privat" heißt bei uns *nicht gelistet*, nicht *geheim*.
+Unsere Gruppen nutzen ein `h`-Tag; wer die ID kennt, kann mitlesen und mitschreiben.
+Echte Vertraulichkeit braucht verschlüsselten Gruppeninhalt (Phase 5).
+Für Direktnachrichten gilt dasselbe eingeschränkt: NIP-04 verschlüsselt den Text,
+aber nicht, *wer* mit *wem* schreibt.

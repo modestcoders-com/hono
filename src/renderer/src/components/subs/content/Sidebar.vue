@@ -8,7 +8,8 @@ import { session } from '../../../stores/session.js'
 
 <template>
   <HomeSidebar v-if="session.view === 'home'" />
-  <Contacts v-else-if="session.view === 'contacts'" />
+  <Groups v-else-if="session.view === 'directory'" />
+  <Contacts v-else-if="session.view === 'contacts' || session.view === 'dm'" />
   <SettingsNav v-else-if="session.view === 'settings'" />
   <Groups v-else />
 </template>

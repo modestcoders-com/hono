@@ -10,6 +10,7 @@
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
+pub mod dm;
 pub mod pool;
 
 #[cfg(test)]
@@ -19,6 +20,8 @@ mod test_relay;
 pub const KIND_PROFILE: u64 = 0;
 pub const KIND_NOTE: u64 = 1;
 pub const KIND_CONTACT_LIST: u64 = 3;
+/// Direktnachricht (NIP-04, veraltet aber verbreitet).
+pub const KIND_DM: u64 = 4;
 /// Gruppen-Metadaten (addressable, `d`-Tag = Gruppen-ID).
 pub const KIND_GROUP: u64 = 30000;
 
@@ -196,6 +199,11 @@ impl Keys {
 
     pub fn secret_hex(&self) -> String {
         hex::encode(self.secret)
+    }
+
+    /// Rohbytes für Krypto außerhalb dieses Moduls (NIP-04).
+    pub(crate) fn secret_bytes(&self) -> [u8; 32] {
+        self.secret
     }
 
     pub fn public_hex(&self) -> String {

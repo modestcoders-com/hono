@@ -6,8 +6,6 @@ import {
   createNostrGroup,
   fetchServerGroups,
   isBlocked,
-  joinNostrGroup,
-  loadDirectory,
   visibleChannels,
   openView,
   selectChannel,
@@ -30,25 +28,6 @@ const groupAbout = ref('')
 const groupPublic = ref(true)
 const channels = computed(() => visibleChannels.value)
 
-const showDirectory = ref(false)
-
-async function toggleDirectory() {
-  showDirectory.value = !showDirectory.value
-  if (showDirectory.value) await loadDirectory()
-}
-
-function isJoined(id) {
-  return session.channels.some(channel => channel.name === id)
-}
-
-async function joinFromDirectory(entry) {
-  try {
-    await joinNostrGroup(entry.id)
-    notify(t('toast.groupJoined', { name: entry.name }))
-  } catch (error) {
-    createError.value = error?.message || String(error)
-  }
-}
 const joinId = ref('')
 const creating = ref(false)
 const createError = ref('')
@@ -157,6 +136,11 @@ async function open(channel) {
             <span class="transport-badge" :class="channel.transport">
               {{ channel.transport === 'nostr' ? 'Nostr' : 'Usenet' }}
             </span>
+            <span
+              v-if="channel.transport === 'nostr'"
+              class="visibility-badge"
+              :class="channel.visibility"
+            >{{ channel.visibility === 'private' ? t('groups.private') : t('groups.public') }}</span>
             {{ channel.name }}
           </p>
         </div>
@@ -203,32 +187,6 @@ async function open(channel) {
       <p v-if="!session.nostr.hasIdentity" class="group-hint">{{ t('groups.needIdentity') }}</p>
     </div>
 
-    <div v-if="session.transport === 'nostr'" class="groups-section-label">
-      {{ t('groups.directory') }}
-      <button class="groups-add" :title="t('groups.directoryShow')" @click="toggleDirectory">
-        {{ showDirectory ? '−' : '+' }}
-      </button>
-    </div>
-
-    <div v-if="session.transport === 'nostr' && showDirectory" class="directory-list">
-      <div v-for="entry in session.directory" :key="entry.id" class="directory-entry">
-        <div class="directory-text">
-          <strong>{{ entry.name }}</strong>
-          <small>{{ entry.id }}</small>
-          <p v-if="entry.about">{{ entry.about }}</p>
-        </div>
-        <button
-          v-if="!isJoined(entry.id)"
-          class="btn btn-mini btn-primary"
-          @click="joinFromDirectory(entry)"
-        >
-          {{ t('groups.join') }}
-        </button>
-        <span v-else class="group-subscribed icon icon-check" :title="t('groups.joined')" />
-      </div>
-      <p v-if="!session.directory.length" class="group-hint">{{ t('groups.directoryEmpty') }}</p>
-    </div>
-
     <div v-if="session.transport === 'usenet'" class="groups-section-label">{{ t('groups.serverDirectory') }}</div>
 
     <div v-if="session.transport === 'usenet'" class="group-search">
@@ -242,6 +200,13 @@ async function open(channel) {
       <button class="btn btn-default" :disabled="loading" @click="search">
         <span class="icon" :class="loading ? 'icon-arrows-ccw' : 'icon-search'" />
         {{ loading ? t('groups.loading') : t('groups.search') }}
+      </button>
+    </div>
+
+    <div class="groups-footer">
+      <button class="groups-footer-btn" @click="openView('directory')">
+        <span class="icon icon-globe" />
+        {{ t('groups.findPublic') }}
       </button>
     </div>
 

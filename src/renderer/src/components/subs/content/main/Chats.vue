@@ -8,6 +8,7 @@ import {
   loadForeignReactions,
   loadPosts,
   loadProfiles,
+  openDm,
   openView,
   react,
   reactionsFor,
@@ -60,6 +61,10 @@ watch(() => session.posts.map(p => p.id).join(','), loadReactions)
 function reply(post) {
   setReplyTo(post)
 }
+
+function startDm(post) {
+  openDm(post.author_address, post.author)
+}
 </script>
 
 <template>
@@ -67,13 +72,16 @@ function reply(post) {
     <div class="chats-header">
       <div class="chats-title">
         <strong>{{ activeChannel ? activeChannel.display_name : t('chats.noGroup') }}</strong>
-        <span v-if="activeChannel" class="text-muted">{{ activeChannel.name }}</span>
+        <span v-if="activeChannel" class="text-muted">
+          {{ activeChannel.scope === 'dm' ? t('contacts.chatHint') : activeChannel.name }}
+        </span>
       </div>
       <div class="chats-actions">
         <span v-if="session.posts.length" class="text-muted post-count">
           {{ tn('chats.posts', session.posts.length) }}
         </span>
         <button
+          v-if="activeChannel && activeChannel.scope === 'group'"
           class="btn btn-default btn-mini"
           :disabled="session.busy || !activeChannel"
           :title="t('chats.syncHint')"
@@ -97,9 +105,15 @@ function reply(post) {
     <div v-else-if="!session.posts.length" class="chats-empty">
       <p class="icon icon-newspaper big-icon" />
       <strong>{{ t('chats.noPostsTitle') }}</strong>
-      <p v-if="activeChannel.transport === 'nostr'">{{ t('chats.noPostsNostr') }}</p>
+      <p v-if="activeChannel.scope === 'dm'">{{ t('chats.noPostsDm') }}</p>
+      <p v-else-if="activeChannel.transport === 'nostr'">{{ t('chats.noPostsNostr') }}</p>
       <p v-else>{{ t('chats.noPostsUsenet') }}</p>
-      <button class="btn btn-primary" :disabled="session.busy" @click="sync()">
+      <button
+        v-if="activeChannel.scope === 'group'"
+        class="btn btn-primary"
+        :disabled="session.busy"
+        @click="sync()"
+      >
         <span class="icon icon-arrows-ccw" />
         {{ activeChannel.transport === 'nostr' ? t('chats.renew') : t('chats.renewNow') }}
       </button>
@@ -123,11 +137,29 @@ function reply(post) {
           <div class="post-meta">
             <strong>{{ post.author || t('chats.unknown') }}</strong>
             <span
-              v-if="post.author_address && !post.author_address.startsWith(post.author)"
+              v-if="
+                activeChannel?.scope !== 'dm' &&
+                post.author_address &&
+                !post.author_address.startsWith(post.author)
+              "
               class="text-muted"
             >{{ post.author_address }}</span>
             <span class="post-date">{{ formatShort(post.date) }}</span>
             <span v-if="post.article_number" class="post-number">#{{ post.article_number }}</span>
+            <button
+              v-if="
+                session.transport === 'nostr' &&
+                activeChannel?.scope !== 'dm' &&
+                !post.is_own &&
+                post.author_address &&
+                post.author_address.length === 64
+              "
+              class="post-dm"
+              :title="t('chats.sendDm')"
+              @click="startDm(post)"
+            >
+              <span class="icon icon-mail" />
+            </button>
           </div>
 
           <div v-if="parent" class="post-parent">

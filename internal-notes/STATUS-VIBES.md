@@ -718,3 +718,52 @@ Loader. Folgen:
 Reparaturvorschlag für den Nutzer:
 `sudo pacman -S --needed gdk-pixbuf2 libpng librsvg glycin`, danach
 `sudo gdk-pixbuf-query-loaders --update-cache` und erneut bauen.
+
+## 2026-12-13 — Tray, öffentliche Gruppen, Direktnachrichten
+
+### Tray
+Schließen (`CloseRequested`) und Minimieren (0×0-Resize) legen das Fenster ins Tray,
+`api.prevent_close()` verhindert das Beenden. „Beenden" im Tray-Menü ruft `app.exit(0)`.
+Die beiden Fensterknöpfe in `App.vue` rufen jetzt `hide()` statt `minimize()`/`close()`.
+**Nicht per Klick geprüft** (keine Eingabe-Automatik für Wayland); Logik kompiliert, Verhalten
+muss der Nutzer sehen.
+
+### Schema v7
+`channels.visibility` (`public`/`private`, Standard `public`). Migration an einer Kopie der
+echten Datenbank geprüft: 50 Beiträge erhalten, bestehende Kanäle werden `public`.
+`subscribe_channel_full()` trägt Sichtbarkeit; `db_subscribe_channel` und
+`nostr_create_group` reichen sie durch. Nur `public` erzeugt einen Verzeichniseintrag.
+
+### Verzeichnis
+- Fester Knopf „Öffentliche Gruppen" am Fuß der Gruppen-Sidebar (`.groups-footer`,
+  `margin-top: auto`) → Ansicht `directory`
+- `DirectoryPage.vue`: Karten mit Name, ID, Beschreibung, „+"/„Abonniert"
+- der alte ausklappbare Verzeichnisblock in der Sidebar ist entfernt (Dublette)
+
+### Direktnachrichten (NIP-04)
+- `nostr/dm.rs`: ECDH über die rohe x-Koordinate (`PublicKey::mul_tweak`), AES-256-CBC/Pkcs7,
+  Format `ciphertext?iv=iv` in Base64. **Nicht** `SharedSecret::new` – das hasht den
+  komprimierten Punkt und damit die Parität; NIP-04 nimmt die x-Koordinate.
+- Dauerhaftes Abo auf kind 4 mit `#p = eigener Schlüssel`
+- `store_nostr_event` entschlüsselt und legt im Kanal `scope='dm'` ab (Name = Gegenüber-Pubkey)
+- Kommandos `nostr_open_dm`, `nostr_send_dm`; `post()` in `session.js` leitet bei `scope='dm'` um
+- Kontakte: Karten (Avatar, Alias, Beschreibung) oben, darunter „Chats"; Klick öffnet den Chat
+- Knopf neben den Userdaten eines fremden Beitrags öffnet den Chat mit dem Autor
+
+Grenzen, dokumentiert im Code: Text ist verschlüsselt, **Metadaten nicht** (wer mit wem).
+NIP-04 ist abgekündigt; NIP-17 steht in der Roadmap.
+
+### Hinweis-Schlüssel
+`app_meta.announce_pubkey`, Feld unter Einstellungen → Nostr. `npub` wird beim Speichern in
+hex umgewandelt; leer = alles anzeigen. `visiblePosts` in `session.js` filtert
+`hono-announce` entsprechend.
+
+### Geprüft
+- 60 Rust-Tests (neu: 4× NIP-04 inkl. falscher Absender und frischer IV, 3× DM-Kanal)
+- Migration v6→v7 im echten Binary mit echter Datenkopie
+- Browser: Badges public/private, Verzeichnis-Karten, Kontaktkarten, DM-Ansicht ohne
+  Sync-Knopf und ohne Adresszeile
+- Übersetzungen: 22 neue Schlüssel × 5 Sprachen, `check-locales.mjs` grün
+
+**Nicht geprüft:** Tray-Verhalten per Klick; Empfang einer echten DM über zwei Geräte
+(der NUC-Test mit dem AppImage steht noch aus).

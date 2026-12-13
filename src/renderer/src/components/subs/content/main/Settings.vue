@@ -6,6 +6,7 @@ import UsenetSettings from '../settings/UsenetSettings.vue'
 import GroupFilterSettings from '../settings/GroupFilterSettings.vue'
 import NostrIdentitySettings from '../settings/NostrIdentitySettings.vue'
 import RelaySettings from '../settings/RelaySettings.vue'
+import AnnounceSettings from '../settings/AnnounceSettings.vue'
 </script>
 
 <template>
@@ -13,6 +14,7 @@ import RelaySettings from '../settings/RelaySettings.vue'
     <div v-show="session.settingsTab === 'nostr'">
       <NostrIdentitySettings />
       <RelaySettings />
+      <AnnounceSettings />
     </div>
 
     <div v-show="session.settingsTab === 'usenet'">

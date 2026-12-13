@@ -17,7 +17,7 @@ use tauri::Manager;
 
 use db::{DbState, NewPost};
 use nntp::{NntpClient, ServerConfig, ServerInfo, TlsMode};
-use nostr::{Event, Filter, Keys, KIND_GROUP, KIND_NOTE, KIND_PROFILE};
+use nostr::{Event, Filter, Keys, KIND_DM, KIND_GROUP, KIND_NOTE, KIND_PROFILE};
 
 pub struct NntpState {
     client: tokio::sync::Mutex<Option<NntpClient>>,
@@ -457,6 +457,11 @@ async fn restart_subscription(app: tauri::AppHandle) {
         .kinds(vec![KIND_GROUP])
         .tag("d", group_ids)
         .limit(100);
+    // Direktnachrichten an mich. Ohne #p würde jedes Relais alles liefern.
+    let dm_filter = Filter::new()
+        .kinds(vec![KIND_DM])
+        .tag("p", vec![keys.public_hex()])
+        .limit(200);
 
     let (tx, mut rx) = tokio::sync::mpsc::channel::<(String, Event)>(128);
 
@@ -472,7 +477,7 @@ async fn restart_subscription(app: tauri::AppHandle) {
 
     let subscriptions = nostr::pool::RelayPool::subscribe(
         relays,
-        vec![message_filter, group_filter],
+        vec![message_filter, group_filter, dm_filter],
         tx,
     );
 
@@ -521,6 +526,59 @@ fn store_nostr_event(app: &tauri::AppHandle, _relay: &str, event: &Event, keys: 
                 about,
             );
             true
+        }
+        KIND_DM => {
+            // `p` nennt den Empfänger, `pubkey` den Absender. Für mich selbst
+            // ist das Gegenüber also der jeweils andere Schlüssel.
+            let me = keys.public_hex();
+            let peer = if event.pubkey == me {
+                match event.first_tag("p") {
+                    Some(value) => value,
+                    None => return false,
+                }
+            } else {
+                event.pubkey.clone()
+            };
+
+            let Ok(text) = nostr::dm::decrypt(keys, &peer, &event.content) else {
+                return false;
+            };
+            let Ok(channel) = db::dm_channel(&conn, &peer, None) else {
+                return false;
+            };
+
+            let author = if event.pubkey == me {
+                db::load_profile(&conn)
+                    .map(|p| p.alias)
+                    .unwrap_or_default()
+            } else {
+                db::contact_name(&conn, &peer)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| peer[..12.min(peer.len())].to_string())
+            };
+
+            let is_new = db::store_post(
+                &conn,
+                &NewPost {
+                    channel_id: channel.id,
+                    article_number: None,
+                    message_id: Some(event.id.clone()),
+                    subject: String::new(),
+                    author: if author.trim().is_empty() { "ich".into() } else { author },
+                    author_address: event.pubkey.clone(),
+                    date: chrono::DateTime::from_timestamp(event.created_at as i64, 0)
+                        .map(|d| d.to_rfc3339())
+                        .unwrap_or_default(),
+                    body: text,
+                    headers: None,
+                    in_reply_to: None,
+                    references: None,
+                    is_own: event.pubkey == me,
+                },
+            )
+            .unwrap_or(false);
+            is_new
         }
         KIND_NOTE => {
             let Some(group) = event.first_tag("h") else {
@@ -641,15 +699,18 @@ async fn nostr_create_group(
     db::validate_group_id(&name)?;
     let keys = load_keys(&app).ok_or("Bitte zuerst eine Identität erzeugen")?;
 
+    let visibility = if public.unwrap_or(false) { "public" } else { "private" };
     let channel = {
         let db_state = app.state::<DbState>();
         let conn = db_state.conn.lock().map_err(|e| e.to_string())?;
-        db::subscribe_channel_inner(
+        db::subscribe_channel_full(
             &conn,
             name.trim(),
             display_name.as_deref(),
             description.as_deref(),
             "nostr",
+            "group",
+            visibility,
         )
         .map_err(|e| e.to_string())?
     };
@@ -775,6 +836,130 @@ async fn nostr_post(
 
     let _ = app.emit("nostr:incoming", &event.id);
     Ok(event.id)
+}
+
+/// Öffnet (oder erzeugt) den Gesprächskanal mit einem Gegenüber.
+#[tauri::command]
+fn nostr_open_dm(
+    app: tauri::AppHandle,
+    counterpart: String,
+    display_name: Option<String>,
+) -> Result<db::Channel, String> {
+    let counterpart = counterpart.trim();
+    if counterpart.len() != 64 {
+        return Err("Kein gültiger öffentlicher Schlüssel".into());
+    }
+
+    let db_state = app.state::<DbState>();
+    let conn = db_state.conn.lock().map_err(|e| e.to_string())?;
+
+    // Ohne ausdrücklich übergebenen Namen den aus dem Adressbuch nehmen.
+    let name = display_name
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| db::contact_name(&conn, counterpart).ok().flatten());
+
+    db::dm_channel(&conn, counterpart, name.as_deref()).map_err(|e| e.to_string())
+}
+
+/// Verschickt eine Direktnachricht (NIP-04) und legt sie lokal ab.
+#[tauri::command]
+async fn nostr_send_dm(
+    app: tauri::AppHandle,
+    counterpart: String,
+    body: String,
+) -> Result<String, String> {
+    require_transport(&app, "nostr")?;
+
+    let body = body.trim_end().to_string();
+    if body.trim().is_empty() {
+        return Err("Die Nachricht ist leer".into());
+    }
+    let counterpart = counterpart.trim().to_string();
+    if counterpart.len() != 64 {
+        return Err("Kein gültiger öffentlicher Schlüssel".into());
+    }
+
+    let keys = load_keys(&app).ok_or("Bitte zuerst eine Identität erzeugen")?;
+    let sealed = nostr::dm::encrypt(&keys, &counterpart, &body).map_err(|e| e.to_string())?;
+
+    let mut event = Event::draft(
+        KIND_DM,
+        vec![vec!["p".to_string(), counterpart.clone()]],
+        sealed,
+    );
+    keys.sign(&mut event).map_err(|e| e.to_string())?;
+
+    let outcomes = nostr::pool::publish(&relays_for(&app, true), &event).await;
+    if outcomes.is_empty() {
+        return Err("Kein Relais zum Senden eingerichtet".into());
+    }
+    if !outcomes.iter().any(|o| o.ok) {
+        let reasons: Vec<String> = outcomes
+            .iter()
+            .map(|o| format!("{}: {}", o.relay, o.message))
+            .collect();
+        return Err(format!(
+            "Kein Relais hat die Nachricht angenommen – {}",
+            reasons.join("; ")
+        ));
+    }
+
+    {
+        let db_state = app.state::<DbState>();
+        let conn = db_state.conn.lock().map_err(|e| e.to_string())?;
+        let channel =
+            db::dm_channel(&conn, &counterpart, None).map_err(|e| e.to_string())?;
+        let profile = db::load_profile(&conn).unwrap_or_default();
+        let post = NewPost {
+            channel_id: channel.id,
+            article_number: None,
+            message_id: Some(event.id.clone()),
+            subject: String::new(),
+            author: if profile.alias.trim().is_empty() {
+                "ich".into()
+            } else {
+                profile.alias
+            },
+            author_address: keys.public_hex(),
+            date: chrono::DateTime::from_timestamp(event.created_at as i64, 0)
+                .map(|d| d.to_rfc3339())
+                .unwrap_or_default(),
+            body,
+            headers: None,
+            in_reply_to: None,
+            references: None,
+            is_own: true,
+        };
+        db::store_post(&conn, &post).map_err(|e| e.to_string())?;
+    }
+
+    let _ = app.emit("nostr:incoming", &event.id);
+    Ok(event.id)
+}
+
+/// Hinweis-Schlüssel für `hono-announce`. Leer heißt: alles anzeigen.
+#[tauri::command]
+fn db_get_announce(state: tauri::State<DbState>) -> Result<String, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    Ok(db::get_meta(&conn, "announce_pubkey")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_default())
+}
+
+#[tauri::command]
+fn db_set_announce(state: tauri::State<DbState>, value: String) -> Result<(), String> {
+    let raw = value.trim();
+    // npub ist der übliche Weg, ihn weiterzugeben; gespeichert wird hex.
+    let normalized = if raw.starts_with("npub1") {
+        Keys::public_from_npub(raw).map_err(|e| e.to_string())?
+    } else if !raw.is_empty() && raw.len() != 64 {
+        return Err("Der Schlüssel muss ein npub oder 64 Hex-Zeichen sein".into());
+    } else {
+        raw.to_string()
+    };
+
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::set_meta(&conn, "announce_pubkey", &normalized).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1379,10 +1564,21 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Mit native Fensterdeko bedeutet das X: App beenden. Ausblenden
-            // geschieht über das Tray-Menü.
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                window.app_handle().exit(0);
+            match event {
+                // Schließen legt die App ins Tray; beendet wird nur über
+                // „Beenden" im Tray-Menü.
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    let _ = window.hide();
+                    api.prevent_close();
+                }
+                // Minimieren (auch über die Taskleiste) blendet ins Tray aus.
+                // Beim Minimieren meldet das Fenster eine Größe von 0×0.
+                tauri::WindowEvent::Resized(size) => {
+                    if size.width == 0 && size.height == 0 {
+                        let _ = window.hide();
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -1409,6 +1605,10 @@ pub fn run() {
             nostr_join_group,
             nostr_post,
             nostr_restart,
+            nostr_open_dm,
+            nostr_send_dm,
+            db_get_announce,
+            db_set_announce,
             db_get_transport,
             db_set_transport,
             nostr_post_personal,

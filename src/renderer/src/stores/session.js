@@ -22,6 +22,7 @@ export const session = reactive({
   news: [],
   newsSince: '',
   directory: [],
+  announceKey: '',
   replyTo: null,
   connection: { connected: false, tls: false, canPost: false, greeting: '' },
   nostr: { hasIdentity: false, npub: '', public: '', relays: 0, subscribedGroups: 0 },
@@ -41,9 +42,20 @@ export const activeChannel = computed(
     ) || null,
 )
 
+/// Beiträge, die die aktuelle Ansicht zeigen darf. In `hono-announce` bleibt
+/// bei gesetztem Hinweis-Schlüssel nur, wer wirklich Hinweise schreibt.
+export const visiblePosts = computed(() => {
+  const channel = activeChannel.value
+  const key = session.announceKey.trim()
+  if (channel?.name === 'hono-announce' && key) {
+    return session.posts.filter(post => post.author_address === key)
+  }
+  return session.posts
+})
+
 export const threadedPosts = computed(() => {
   const byMessageId = new Map()
-  for (const post of session.posts) {
+  for (const post of visiblePosts.value) {
     if (post.message_id) byMessageId.set(post.message_id, post)
   }
 
@@ -57,7 +69,7 @@ export const threadedPosts = computed(() => {
     return depth
   }
 
-  return session.posts.map(post => ({
+  return visiblePosts.value.map(post => ({
     post,
     depth: depthOf(post),
     parent: post.in_reply_to ? byMessageId.get(post.in_reply_to) : null,
@@ -111,6 +123,11 @@ export async function init() {
   }
 
   if (isDesktop) {
+    try {
+      session.announceKey = await invoke('db_get_announce')
+    } catch {
+      session.announceKey = ''
+    }
     try {
       session.contacts = await invoke('db_contacts')
       const personal = await invoke('db_personal_channel')
@@ -230,27 +247,6 @@ export async function joinNostrGroup(name) {
 export async function refreshBlocked() {
   const db = await getDB()
   session.blocked = await db.listBlocked()
-
-  if (isDesktop) {
-    try {
-      session.transport = await invoke('db_get_transport')
-    } catch {
-      session.transport = 'nostr'
-    }
-  }
-
-  if (isDesktop) {
-    try {
-      session.contacts = await invoke('db_contacts')
-      const personal = await invoke('db_personal_channel')
-      session.personalChannelId = personal?.id ?? null
-      if (personal) {
-        session.personalPosts = await invoke('db_list_posts', { channelId: personal.id })
-      }
-    } catch {
-      // Ohne Identität gibt es noch keine Pinnwand und keine Kontakte.
-    }
-  }
 }
 
 export async function blockGroup(pattern) {
@@ -328,9 +324,9 @@ export async function selectChannel(id) {
   await loadPosts()
 }
 
-export async function subscribe(name, displayName = null, description = null, transport = 'nntp') {
+export async function subscribe(name, displayName = null, description = null, transport = 'nntp', visibility = 'public') {
   const db = await getDB()
-  const channel = await db.subscribeChannel(name, displayName, description, transport)
+  const channel = await db.subscribeChannel(name, displayName, description, transport, visibility)
   await refreshChannels()
   await selectChannel(channel.id)
   return channel
@@ -451,6 +447,10 @@ export async function post(body, subject = null) {
   if (session.activeChannelId == null) {
     fail(t('error.pickGroup'))
     return false
+  }
+
+  if (activeChannel.value?.scope === 'dm') {
+    return postDm(body)
   }
 
   if (activeChannel.value?.transport === 'nostr') {
@@ -638,8 +638,16 @@ export async function react(postId, emoji) {
 
 // ---------------------------------------------------------------- Transport
 
+/// Abos für die Seitenleiste: nur Gruppen, keine Pinnwand und keine Chats.
 export const visibleChannels = computed(() =>
-  session.channels.filter(channel => channel.transport === session.transport),
+  session.channels.filter(
+    channel => channel.transport === session.transport && channel.scope === 'group',
+  ),
+)
+
+/// Laufende Direktnachrichten.
+export const dmThreads = computed(() =>
+  session.channels.filter(channel => channel.scope === 'dm'),
 )
 
 export async function setTransport(next) {
@@ -766,4 +774,56 @@ export async function loadProfiles() {
   } catch {
     return 0
   }
+}
+
+// ---------------------------------------------------------------- Direktnachrichten
+
+/// Öffnet den Chat mit einem Gegenüber (Pubkey) und zeigt ihn an.
+export async function openDm(counterpart, displayName = null) {
+  if (!isDesktop) {
+    fail('Direktnachrichten funktionieren nur in der Desktop-App')
+    return null
+  }
+  session.busy = true
+  try {
+    const channel = await invoke('nostr_open_dm', { counterpart, displayName })
+    await refreshChannels()
+    session.activeChannelId = channel.id
+    localStorage.setItem(ACTIVE_KEY, String(channel.id))
+    session.replyTo = null
+    session.view = 'dm'
+    await loadPosts()
+    return channel
+  } catch (error) {
+    fail(errorText(error))
+    return null
+  } finally {
+    session.busy = false
+  }
+}
+
+async function postDm(body) {
+  const channel = activeChannel.value
+  if (!session.nostr.hasIdentity) {
+    fail('Bitte zuerst in den Einstellungen eine Nostr-Identität erzeugen')
+    return false
+  }
+
+  session.busy = true
+  try {
+    await invoke('nostr_send_dm', { counterpart: channel.name, body })
+    await loadPosts()
+    notify('Nachricht gesendet')
+    return true
+  } catch (error) {
+    fail(errorText(error))
+    return false
+  } finally {
+    session.busy = false
+  }
+}
+
+export async function saveAnnounceKey(value) {
+  await invoke('db_set_announce', { value })
+  session.announceKey = String(value || '').trim()
 }

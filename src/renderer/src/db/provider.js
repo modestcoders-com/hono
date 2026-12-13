@@ -24,14 +24,26 @@ const tauriDB = {
   async listChannels() {
     return invoke('db_list_channels', { includeUnsubscribed: false })
   },
-  async subscribeChannel(name, displayName = null, description = null, transport = 'nntp') {
-    return invoke('db_subscribe_channel', { name, displayName, description, transport })
+  async subscribeChannel(name, displayName = null, description = null, transport = 'nntp', visibility = 'public') {
+    return invoke('db_subscribe_channel', { name, displayName, description, transport, visibility })
   },
   async unsubscribeChannel(id) {
     return invoke('db_unsubscribe_channel', { id })
   },
   async listPosts(channelId) {
     return invoke('db_list_posts', { channelId })
+  },
+  async openDm(counterpart, displayName = null) {
+    return invoke('nostr_open_dm', { counterpart, displayName })
+  },
+  async sendDm(counterpart, body) {
+    return invoke('nostr_send_dm', { counterpart, body })
+  },
+  async getAnnounceKey() {
+    return invoke('db_get_announce')
+  },
+  async setAnnounceKey(value) {
+    return invoke('db_set_announce', { value })
   },
   async listRelays() {
     return invoke('db_list_relays')

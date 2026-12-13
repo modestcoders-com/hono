@@ -25,8 +25,10 @@ onUnmounted(() => {
   if (unlistenResize) unlistenResize()
 })
 
+// Minimieren und Schließen legen die App ins Tray. Beendet wird über das
+// Tray-Menü; dort steht „Beenden".
 async function minimize() {
-  if (appWindow) await appWindow.minimize()
+  if (appWindow) await appWindow.hide()
 }
 
 async function toggleMaximize() {
@@ -34,7 +36,7 @@ async function toggleMaximize() {
 }
 
 async function closeApp() {
-  if (appWindow) await appWindow.close()
+  if (appWindow) await appWindow.hide()
 }
 
 async function showpopupmenu() {
@@ -50,13 +52,13 @@ async function showpopupmenu() {
         <div class="title">hono</div>
       </div>
       <div class="window-controls float-right">
-        <button class="window-dot dot-min" title="Minimieren" @click.stop="minimize()" />
+        <button class="window-dot dot-min" title="Ins Tray" @click.stop="minimize()" />
         <button
           class="window-dot dot-max"
           :title="maximized ? 'Wiederherstellen' : 'Maximieren'"
           @click.stop="toggleMaximize"
         />
-        <button class="window-dot dot-close" title="Beenden" @click.stop="closeApp()" />
+        <button class="window-dot dot-close" title="Ins Tray" @click.stop="closeApp()" />
       </div>
     </header>
     <Main />
