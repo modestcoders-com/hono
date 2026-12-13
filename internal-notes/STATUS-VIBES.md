@@ -7,13 +7,35 @@ sind gebaut und committet. Das AppImage `hono_0.4.0_amd64.AppImage` liegt frisch
 `src-tauri/target/release/bundle/appimage/` und kopiert in `~/.local/bin/`.
 
 Offen:
-1. **NUC-Test**: das zweite Gerät stürzt beim Start ab. Das neue AppImage mit bedingtem
-   `GDK_BACKEND=x11` und dem NVIDIA-DMABUF-Schalter ist der Kandidat; stderr vom Start aus
-   dem Terminal ist die eigentliche Diagnose.
+1. **NUC-Test**: Ursache gefunden — `libayatana-appindicator3` fehlt auf HESTIA, hono
+   panict beim Tray-Aufbau. Bibliothek wird jetzt ins AppImage gebündelt, und der
+   Tray-Aufbau ist abgesichert. Neues AppImage auf dem NUC testen.
 2. Zwei-Geräte-Test DM + Gruppe (setzt Punkt 1 voraus).
 3. Versionen vereinheitlicht: `0.4.0` in package.json, Cargo.toml, tauri.conf.json;
    Beschreibung „über Usenet und Nostr".
 4. Roadmap offen: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+
+## 2026-12-13 — Absturz auf HESTIA: AppIndicator fehlt
+
+Der Panic auf dem zweiten Rechner war `libappindicator-sys`: „Failed to load
+ayatana-appindicator3 or appindicator3 dynamic library". Die Bibliothek wird per `dlopen`
+geladen, nicht als `DT_NEEDED`; linuxdeploy sammelt nur `DT_NEEDED` ein und ließ sie deshalb
+weg. Auf dem Entwicklungsrechner ist sie installiert, weshalb dort nur die
+Deprecation-Warnung erschien.
+
+Zwei Gegenmaßnahmen:
+
+- `build-appimage.sh` gibt `--library /usr/lib/libayatana-appindicator3.so.1` an linuxdeploy;
+  `libdbusmenu-glib`/`-gtk3` kommen als Abhängigkeiten mit. Fehlt die Bibliothek auf dem
+  Bausystem, warnt das Skript statt zu scheitern.
+- In `lib.rs` läuft der Tray-Aufbau in `catch_unwind`; `TrayAvailable(bool)` merkt sich das
+  Ergebnis. Ohne Tray wird beim Schließen/Minimieren nicht mehr ins Nirgendwo versteckt,
+  sondern das Fenster schließt die App — sonst gäbe es keinen Weg zurück.
+
+Geprüft mit `bwrap`, das die System-Bibliotheken unsichtbar macht:
+- mit gebündelter Bibliothek: hono startet (Tray da)
+- ohne jede Bibliothek: Panic-Meldung erscheint, hono läuft weiter, Hinweis „Kein Tray
+  verfügbar", kein Absturz
 
 ## 2026-12-13 — AppImage: Hook reproduzierbar, Versionen vereinheitlicht
 

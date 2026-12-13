@@ -23,6 +23,11 @@ pub struct NntpState {
     client: tokio::sync::Mutex<Option<NntpClient>>,
 }
 
+/// Ob der Tray-Aufbau geklappt hat. Auf Systemen ohne
+/// libayatana-appindicator panikt die Bibliothek beim Laden; ohne Tray darf
+/// das Fenster beim Schließen nicht verschwinden, sonst kommt man nicht zurück.
+pub struct TrayAvailable(pub bool);
+
 impl Default for NntpState {
     fn default() -> Self {
         Self {
@@ -1502,43 +1507,58 @@ pub fn run() {
 
             let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
 
-            let _tray = TrayIconBuilder::new()
-                .icon(app.default_window_icon().unwrap().clone())
-                .menu(&menu)
-                .on_menu_event(move |app, event| match event.id.as_ref() {
-                    "quit" => app.exit(0),
-                    "show" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
-                    }
-                    "hide" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.hide();
-                        }
-                    }
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            if window.is_visible().unwrap_or(false) {
-                                let _ = window.hide();
-                            } else {
+            // libappindicator-sys panikt, wenn keine AppIndicator-Bibliothek
+            // installiert ist ("Failed to load ayatana-appindicator3"). Das ist
+            // kein Grund, hono nicht zu starten: ohne Tray läuft die App
+            // normal, nur eben ohne Tray-Symbol.
+            let tray_ready = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                TrayIconBuilder::new()
+                    .icon(app.default_window_icon().unwrap().clone())
+                    .menu(&menu)
+                    .on_menu_event(move |app, event| match event.id.as_ref() {
+                        "quit" => app.exit(0),
+                        "show" => {
+                            if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.show();
                                 let _ = window.set_focus();
                             }
                         }
-                    }
-                })
-                .build(app)?;
+                        "hide" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.hide();
+                            }
+                        }
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            let app = tray.app_handle();
+                            if let Some(window) = app.get_webview_window("main") {
+                                if window.is_visible().unwrap_or(false) {
+                                    let _ = window.hide();
+                                } else {
+                                    let _ = window.show();
+                                    let _ = window.set_focus();
+                                }
+                            }
+                        }
+                    })
+                    .build(app)
+            }))
+            .map(|result| result.is_ok())
+            .unwrap_or(false);
+            app.manage(TrayAvailable(tray_ready));
+            if !tray_ready {
+                eprintln!(
+                    "Hinweis: Kein Tray verfügbar (libayatana-appindicator3 fehlt?). \
+                     Schließen des Fensters beendet hono."
+                );
+            }
 
             // Bestehende Identität: Standardgruppen und Relais nachziehen.
             if load_keys(app.handle()).is_some() {
@@ -1564,17 +1584,25 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            let has_tray = window
+                .app_handle()
+                .try_state::<TrayAvailable>()
+                .map(|state| state.0)
+                .unwrap_or(false);
             match event {
                 // Schließen legt die App ins Tray; beendet wird nur über
-                // „Beenden" im Tray-Menü.
+                // „Beenden" im Tray-Menü. Ohne Tray gibt es keinen Weg zurück,
+                // dann schließt das Fenster die App wie gewohnt.
                 tauri::WindowEvent::CloseRequested { api, .. } => {
-                    let _ = window.hide();
-                    api.prevent_close();
+                    if has_tray {
+                        let _ = window.hide();
+                        api.prevent_close();
+                    }
                 }
                 // Minimieren (auch über die Taskleiste) blendet ins Tray aus.
                 // Beim Minimieren meldet das Fenster eine Größe von 0×0.
                 tauri::WindowEvent::Resized(size) => {
-                    if size.width == 0 && size.height == 0 {
+                    if has_tray && size.width == 0 && size.height == 0 {
                         let _ = window.hide();
                     }
                 }

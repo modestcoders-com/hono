@@ -125,6 +125,17 @@ DEPLOY=(env -u APPDIR -u APPIMAGE PATH="$TOOLS:$PATH" ARCH=x86_64 \
   APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 \
   "$HOME/.cache/tauri/linuxdeploy-x86_64.AppImage" --appdir "$APPDIR")
 
+# libayatana-appindicator wird zur Laufzeit per dlopen geladen; linuxdeploy
+# sieht nur DT_NEEDED und lässt sie deshalb weg. Fehlt sie auf dem Zielsystem,
+# stirbt hono beim Tray-Aufbau ("Failed to load ayatana-appindicator3").
+# Deshalb explizit mitgeben – linuxdeploy zieht libdbusmenu & Co. mit.
+LIB_APPINDICATOR=/usr/lib/libayatana-appindicator3.so.1
+if [ -e "$LIB_APPINDICATOR" ]; then
+  DEPLOY+=(--library "$LIB_APPINDICATOR")
+else
+  echo "WARNUNG: $LIB_APPINDICATOR fehlt; das AppImage bekommt keinen Tray-Support."
+fi
+
 # Das GTK-Plugin sammelt GTK, GStreamer und die Pixbuf-Loader ein. Es scheitert
 # auf Systemen, deren gdk-pixbuf2 keine Loader mehr nach
 # /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/ legt (bekannte 2.44/glycin-Regression).
