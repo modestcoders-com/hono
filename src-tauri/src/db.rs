@@ -641,6 +641,55 @@ pub fn subscribe_channel_full(
     .map_err(|e| e.to_string())
 }
 
+/// Legt einen Kanal nur an, wenn es ihn noch nicht gibt. Ein bereits
+/// abbestellter Kanal bleibt abbestellt – so kommen die Standardgruppen nach
+/// dem Entfernen nicht bei jedem Start zurück.
+pub fn ensure_channel_once(
+    conn: &Connection,
+    name: &str,
+    display_name: Option<&str>,
+    description: Option<&str>,
+    transport: &str,
+    scope: &str,
+    visibility: &str,
+) -> Result<Channel, String> {
+    let name = name.trim().to_string();
+    if transport == "nostr" {
+        validate_group_id(&name)?;
+    }
+    conn.execute(
+        "INSERT INTO channels (name, display_name, description, subscribed, transport, scope, visibility)
+         VALUES (?1, ?2, ?3, 1, ?4, ?5, ?6)
+         ON CONFLICT(name) DO UPDATE SET
+             display_name = COALESCE(channels.display_name, excluded.display_name),
+             description = COALESCE(channels.description, excluded.description)",
+        params![name, display_name, description, transport, scope, visibility],
+    )
+    .map_err(|e| e.to_string())?;
+
+    conn.query_row(
+        "SELECT id, name, display_name, description, subscribed, last_article, transport, scope, visibility FROM channels WHERE name = ?1",
+        params![name],
+        row_to_channel,
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Kanal per Name, auch wenn er abbestellt ist. Das Verzeichnis wird lokal
+/// gespeichert, obwohl `hono-groups` nicht in der Seitenleiste steht.
+pub fn channel_id_by_name(
+    conn: &Connection,
+    name: &str,
+    transport: &str,
+) -> rusqlite::Result<Option<i64>> {
+    conn.query_row(
+        "SELECT id FROM channels WHERE name = ?1 AND transport = ?2",
+        params![name, transport],
+        |row| row.get(0),
+    )
+    .optional()
+}
+
 #[tauri::command]
 pub fn db_subscribe_channel(
     state: tauri::State<DbState>,
@@ -648,8 +697,7 @@ pub fn db_subscribe_channel(
     display_name: Option<String>,
     description: Option<String>,
     transport: Option<String>,
-    visibility: Option<String>,
-) -> Result<Channel, String> {
+    visibility: Option<String>,) -> Result<Channel, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let transport = match transport.as_deref().map(str::trim) {
         Some("nostr") => "nostr",
@@ -1972,5 +2020,60 @@ mod dm_tests {
         let named = dm_channel(&conn, &peer, Some("Carol")).unwrap();
         assert_eq!(named.display_name, "Carol");
         assert_eq!(named.id, first.id);
+    }
+
+    #[test]
+    fn abbestellte_standardgruppe_kommt_nicht_zurueck() {
+        let conn = setup();
+        let first = ensure_channel_once(
+            &conn,
+            "hono-announce",
+            Some("hono Hinweise"),
+            Some("Meldungen zur App"),
+            "nostr",
+            "group",
+            "public",
+        )
+        .unwrap();
+        assert!(first.subscribed);
+
+        conn.execute("UPDATE channels SET subscribed = 0 WHERE id = ?1", [first.id])
+            .unwrap();
+
+        let again = ensure_channel_once(
+            &conn,
+            "hono-announce",
+            Some("hono Hinweise"),
+            Some("Meldungen zur App"),
+            "nostr",
+            "group",
+            "public",
+        )
+        .unwrap();
+        assert!(!again.subscribed, "Abbestellen muss dauerhaft sein");
+        assert_eq!(again.id, first.id, "kein zweiter Kanal");
+    }
+
+    #[test]
+    fn verzeichniskanal_ist_auch_abbestellt_lesbar() {
+        let conn = setup();
+        let channel = ensure_channel_once(
+            &conn,
+            "hono-groups",
+            Some("Gruppenverzeichnis"),
+            None,
+            "nostr",
+            "group",
+            "public",
+        )
+        .unwrap();
+        conn.execute("UPDATE channels SET subscribed = 0 WHERE id = ?1", [channel.id])
+            .unwrap();
+
+        assert_eq!(
+            channel_id_by_name(&conn, "hono-groups", "nostr").unwrap(),
+            Some(channel.id)
+        );
+        assert!(list_channels_inner(&conn).unwrap().is_empty(), "nicht in der Seitenleiste");
     }
 }

@@ -2,15 +2,18 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import Main from './components/Main.vue'
 import Footers from './components/Footers.vue'
-import { init, session } from './stores/session.js'
-import { isDesktop } from './services/api.js'
+import { init, openView, refreshNow, session } from './stores/session.js'
+import { t } from './i18n/index.js'
+import { invoke, isDesktop } from './services/api.js'
 
 const maximized = ref(false)
+const menuOpen = ref(false)
 let appWindow = null
 let unlistenResize = null
 
 onMounted(async () => {
   init()
+  document.addEventListener('click', closeMenu)
   if (!isDesktop) return
 
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
@@ -22,6 +25,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('click', closeMenu)
   if (unlistenResize) unlistenResize()
 })
 
@@ -39,8 +43,27 @@ async function closeApp() {
   if (appWindow) await appWindow.hide()
 }
 
-async function showpopupmenu() {
-  alert("working!")
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value
+}
+
+function closeMenu() {
+  menuOpen.value = false
+}
+
+async function doRefresh() {
+  closeMenu()
+  await refreshNow()
+}
+
+function doSettings() {
+  closeMenu()
+  openView('settings')
+}
+
+async function doQuit() {
+  closeMenu()
+  if (isDesktop) await invoke('app_quit')
 }
 </script>
 
@@ -48,8 +71,19 @@ async function showpopupmenu() {
   <div class="app-container" :class="{ 'is-disconnected': !session.connection.connected }">
     <header class="titlebar" @dblclick="toggleMaximize" data-tauri-drag-region>
       <div class="appabout">
-        <div class="hamburgermenu" @click.stop="showpopupmenu()">☰</div>
+        <div class="hamburgermenu" @click.stop="toggleMenu()">☰</div>
         <div class="title">hono</div>
+        <div v-if="menuOpen" class="hono-menu" @click.stop>
+          <button class="hono-menu-item" @click="doRefresh">
+            <span class="icon icon-arrows-ccw" /> {{ t('menu.refresh') }}
+          </button>
+          <button class="hono-menu-item" @click="doSettings">
+            <span class="icon icon-cog" /> {{ t('menu.settings') }}
+          </button>
+          <button class="hono-menu-item" @click="doQuit">
+            <span class="icon icon-logout" /> {{ t('menu.quit') }}
+          </button>
+        </div>
       </div>
       <div class="window-controls float-right">
         <button class="window-dot dot-min" title="Ins Tray" @click.stop="minimize()" />

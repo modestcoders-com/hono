@@ -6,6 +6,7 @@ import {
   createNostrGroup,
   fetchServerGroups,
   isBlocked,
+  joinNostrGroup,
   visibleChannels,
   openView,
   selectChannel,

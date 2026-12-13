@@ -5,6 +5,9 @@ import { t, tn } from '../i18n/index.js'
 
 const ACTIVE_KEY = 'hono.activeChannel'
 
+/// Technische Kanäle, die nicht als Chat in der Seitenleiste stehen.
+const INTERNAL_GROUPS = new Set(['hono-groups'])
+
 export const session = reactive({
   ready: false,
   view: 'groups',
@@ -109,8 +112,9 @@ export async function init() {
   session.channels = await db.listChannels()
 
   const stored = Number(localStorage.getItem(ACTIVE_KEY))
-  const exists = session.channels.some(c => c.id === stored)
-  session.activeChannelId = exists ? stored : session.channels[0]?.id ?? null
+  const usable = session.channels.filter(c => !INTERNAL_GROUPS.has(c.name))
+  const exists = usable.some(c => c.id === stored)
+  session.activeChannelId = exists ? stored : usable[0]?.id ?? null
 
   session.blocked = await db.listBlocked()
 
@@ -159,12 +163,17 @@ export async function init() {
 }
 
 let unwatchNostr = null
+let unwatchRefresh = null
 
 async function subscribeIncoming() {
   if (unwatchNostr) return
   const { listen } = await import('@tauri-apps/api/event')
   unwatchNostr = await listen('nostr:incoming', async () => {
     await loadPosts()
+  })
+  // „Jetzt abgleichen“ aus dem Tray-Menü.
+  unwatchRefresh = await listen('hono:refresh', async () => {
+    await refreshNow()
   })
 }
 
@@ -239,7 +248,9 @@ export async function createNostrGroup({ name, displayName, description, public:
 export async function joinNostrGroup(name) {
   const channel = await invoke('nostr_join_group', { name })
   await refreshChannels()
-  await selectChannel(channel.id)
+  // Technische Kanäle nicht als Chat öffnen; sie bleiben in der Seitenleiste
+  // unsichtbar, sonst stünde dort rohes JSON.
+  if (!INTERNAL_GROUPS.has(name)) await selectChannel(channel.id)
   await refreshNostr()
   return channel
 }
@@ -294,7 +305,10 @@ export async function refreshChannels() {
   const db = await getDB()
   session.channels = await db.listChannels()
 
-  const usable = session.channels.filter(c => c.transport === session.transport)
+  // Technische Kanäle taugen nicht als Startansicht; sie enthalten JSON.
+  const usable = session.channels.filter(
+    c => c.transport === session.transport && !INTERNAL_GROUPS.has(c.name),
+  )
   if (!usable.some(c => c.id === session.activeChannelId)) {
     session.activeChannelId = usable[0]?.id ?? null
     session.replyTo = null
@@ -400,6 +414,33 @@ async function syncNostr() {
     await invoke('nostr_restart')
     await refreshNostr()
     notify(t('toast.relayRenewed'))
+  } catch (error) {
+    fail(errorText(error))
+  } finally {
+    session.busy = false
+  }
+}
+
+/// Lädt je nach Transport neue Daten: bei Nostr die Relais-Abos erneuern und
+/// das Verzeichnis holen, bei Usenet den gewählten Kanal abgleichen.
+/// Hängt am Tray-Eintrag „Jetzt abgleichen“ und am Hamburger-Menü.
+export async function refreshNow() {
+  if (!isDesktop) return
+  if (session.transport === 'usenet') {
+    await syncNntp()
+    return
+  }
+
+  session.busy = true
+  try {
+    await invoke('nostr_refresh')
+    await refreshNostr()
+    await refreshChannels()
+    await loadPosts()
+    await loadNews()
+    await loadDirectory()
+    await loadContacts()
+    notify(t('toast.refreshed'))
   } catch (error) {
     fail(errorText(error))
   } finally {
@@ -639,9 +680,14 @@ export async function react(postId, emoji) {
 // ---------------------------------------------------------------- Transport
 
 /// Abos für die Seitenleiste: nur Gruppen, keine Pinnwand und keine Chats.
+/// `hono-groups` ist eine Nachrichtenliste für das Verzeichnis, kein Gespräch –
+/// erreichbar über „Öffentliche Gruppen“.
 export const visibleChannels = computed(() =>
   session.channels.filter(
-    channel => channel.transport === session.transport && channel.scope === 'group',
+    channel =>
+      channel.transport === session.transport &&
+      channel.scope === 'group' &&
+      !INTERNAL_GROUPS.has(channel.name),
   ),
 )
 
@@ -700,26 +746,59 @@ export async function setTransport(next) {
 
 // ---------------------------------------------------------------- Verzeichnis und Reaktionen
 
+/// Gruppen, die hono selbst mitbringt. Sie stehen immer im Verzeichnis,
+/// damit man sie nach dem Abbestellen dort wiederfindet.
+const BUILTIN_DIRECTORY = [
+  { id: 'hono-announce', nameKey: 'directory.builtinAnnounce', aboutKey: 'directory.builtinAnnounceAbout' },
+  { id: 'hono-groups', nameKey: 'directory.builtinDirectory', aboutKey: 'directory.builtinDirectoryAbout' },
+]
+
 /// Liest die öffentlich eingetragenen Gruppen aus dem Verzeichnis-Kanal.
-export async function loadDirectory() {
+/// Mit `refresh` werden die Einträge vorher direkt von den Relais geholt.
+export async function loadDirectory({ refresh = false } = {}) {
   if (!isDesktop || session.transport !== 'nostr') {
     session.directory = []
     return []
   }
 
+  if (refresh) {
+    try {
+      await invoke('nostr_refresh')
+    } catch (error) {
+      fail(errorText(error))
+    }
+  }
+
+  const builtins = BUILTIN_DIRECTORY.map(entry => ({
+    id: entry.id,
+    name: t(entry.nameKey),
+    about: t(entry.aboutKey),
+    publisher: '',
+    builtin: true,
+    disputed: false,
+  }))
+
   const name = session.nostr.directoryGroup || 'hono-groups'
-  const channel = session.channels.find(
+  let channel = session.channels.find(
     entry => entry.name === name && entry.transport === 'nostr',
   )
-  if (!channel) {
-    session.directory = []
-    return []
-  }
 
   try {
     const db = await getDB()
+    // Das Verzeichnis ist Infrastruktur: lesbar, auch wenn der Kanal in der
+    // Seitenleiste abbestellt wurde und deshalb nicht in session.channels steht.
+    if (!channel) {
+      const all = await db.listAllChannels()
+      channel = all.find(entry => entry.name === name && entry.transport === 'nostr')
+    }
+    if (!channel) {
+      session.directory = builtins
+      return session.directory
+    }
+
     const posts = await db.listPosts(channel.id)
     const entries = new Map()
+    const publishers = new Map()
     for (const post of posts) {
       let data
       try {
@@ -728,20 +807,41 @@ export async function loadDirectory() {
         continue
       }
       if (!data || typeof data.id !== 'string' || !data.id.trim()) continue
-      // Spätere Einträge überschreiben ältere: zuletzt geschrieben gewinnt.
-      entries.set(data.id, {
-        id: data.id,
-        name: data.name || data.id,
+      const id = data.id
+
+      if (!publishers.has(id)) publishers.set(id, new Set())
+      if (post.author_address) publishers.get(id).add(post.author_address)
+
+      const current = entries.get(id)
+      // Später geschriebene Einträge überschreiben ältere; bei gleichem
+      // Zeitstempel gewinnt der zuletzt eingetroffene.
+      if (current && current.date && post.date && post.date < current.date) continue
+      entries.set(id, {
+        id,
+        name: data.name || id,
         about: data.about || '',
+        publisher: post.author_address || '',
+        date: post.date || '',
+        builtin: false,
+        disputed: false,
       })
     }
-    session.directory = [...entries.values()].sort((a, b) =>
-      a.name.localeCompare(b.name, 'de'),
-    )
+
+    const fetched = [...entries.values()]
+      .filter(entry => !BUILTIN_DIRECTORY.some(builtin => builtin.id === entry.id))
+      .map(entry => ({
+        ...entry,
+        // Mehrere Schlüssel behaupten dieselbe ID: das ist keine Verwechslung,
+        // sondern sichtbar gemachter Namensstreit. Bewusst nicht verstecken.
+        disputed: (publishers.get(entry.id)?.size || 0) > 1,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+
+    session.directory = [...builtins, ...fetched]
     return session.directory
   } catch {
-    session.directory = []
-    return []
+    session.directory = builtins
+    return builtins
   }
 }
 

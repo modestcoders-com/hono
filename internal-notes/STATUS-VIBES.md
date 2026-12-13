@@ -1,19 +1,54 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-13, zuletzt: AppImage-Build)
+## ▶ Wiedereinstieg (Stand 2026-12-13, zuletzt: Verzeichnis, Abgleich, Namensstreit)
 
-Letzter Stand: Tray, Schema v7 (Sichtbarkeit), Verzeichnis, NIP-04-DMs und Hinweis-Schlüssel
-sind gebaut und committet. Das AppImage `hono_0.4.0_amd64.AppImage` liegt frisch gebaut in
-`src-tauri/target/release/bundle/appimage/` und kopiert in `~/.local/bin/`.
+Das Verzeichnis funktioniert wieder, die Standardgruppen stehen darin, und „Jetzt abgleichen“
+gibt es im Tray und im Hamburger-Menü. Alles committet, AppImage gebaut.
 
 Offen:
-1. **NUC-Test**: Ursache gefunden — `libayatana-appindicator3` fehlt auf HESTIA, hono
-   panict beim Tray-Aufbau. Bibliothek wird jetzt ins AppImage gebündelt, und der
-   Tray-Aufbau ist abgesichert. Neues AppImage auf dem NUC testen.
+1. **NUC-Test**: `libayatana-appindicator3` wird jetzt mitgebündelt, Tray-Ausfall stürzt
+   nicht mehr ab. Auf HESTIA mit dem neuen AppImage prüfen.
 2. Zwei-Geräte-Test DM + Gruppe (setzt Punkt 1 voraus).
-3. Versionen vereinheitlicht: `0.4.0` in package.json, Cargo.toml, tauri.conf.json;
-   Beschreibung „über Usenet und Nostr".
-4. Roadmap offen: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+3. **Private Gruppen sind nur ungelistet, nicht geheim.** Wer die ID kennt, liest mit.
+   Echte Zugangskontrolle bräuchte NIP-29 oder Gruppen-Verschlüsselung.
+4. Offene Designfrage: Erst-Publisher für eine Gruppen-ID festnageln (TOFU) und bei
+   abweichendem Schlüssel warnen? Bisher wird nur sichtbar gemacht, nicht verhindert.
+5. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+6. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+
+## 2026-12-13 — Verzeichnis erreichbar, Abgleich, doppelte Gruppen-IDs
+
+**Warum „hono welcome“ nirgends auftauchte:** `hono-groups` war abbestellt (`subscribed=0`),
+und `list_channels_inner` liefert nur abonnierte Kanäle. Damit fehlte `hono-groups` im
+`#h`-Filter der Subscription, die Einträge kamen nie an. Auf den Relais lagen sie (per
+WebSocket nachgesehen: nos.lol, snort, bitcoiner.social). Zusätzlich las „Neu laden“ nur die
+lokale Datenbank, fragte also nie nach.
+
+**Geändert:**
+- `restart_subscription` nimmt `hono-groups` immer in den Filter, unabhängig vom Abo
+  (Infrastruktur, kein Chat). `visibleChannels` blendet den Kanal aus der Seitenleiste aus,
+  `init`/`refreshChannels` wählen ihn nicht als Startansicht.
+- Neues Kommando `nostr_refresh`: Abos erneuern + `hono-groups` einmalig direkt von den
+  Relais holen (6 s, limit 500, `sync_directory`). `loadDirectory({refresh:true})` ruft es.
+- Tray-Eintrag „Jetzt abgleichen" und Hamburger-Menü (statt `alert("working!")`) mit
+  Abgleichen/Einstellungen/Beenden; das Tray sendet `hono:refresh`, die Oberfläche ruft
+  `refreshNow()` (Nostr: Abos + Verzeichnis; Usenet: `syncNntp`).
+- `ensure_channel_once`: Standardgruppen werden nur angelegt, wenn sie fehlen. Ein
+  abbestelltes `hono-announce` kommt nicht mehr bei jedem Start zurück.
+- Verzeichnis zeigt die beiden hono-Gruppen als feste Einträge (auch nach dem Abbestellen
+  wiederfindbar), dazu den Publisher jedes Eintrags. Behaupten mehrere Schlüssel dieselbe
+  ID, steht dort „Namensstreit" – sichtbar statt still überschrieben.
+- `joinNostrGroup` fehlte im Import von `Groups.vue` (ReferenceError beim Beitreten).
+
+**Ehrlich dazu:** Gruppen-IDs sind frei wählbar und global nicht eindeutig. Niemand kann
+verhindern, dass ein anderer Schlüssel dieselbe ID oder denselben Anzeigenamen benutzt.
+Hono kann es nur sichtbar machen: Publisher am Eintrag, Streit-Markierung, Autor an jedem
+Beitrag. Nicht geändert, aber wichtig: auch „private" Gruppen sind nur ungelistet; der
+Inhalt liegt im Klartext auf den Relais.
+
+**Geprüft:** 62 Rust-Tests; Frontend-Build; mit einer Kopie der echten DB unter
+`XDG_DATA_HOME=/tmp/hono-verify` gestartet – der Verzeichniseintrag `hono_welcome_2026`
+kam beim Start an und lag danach in der lokalen Datenbank.
 
 ## 2026-12-13 — Absturz auf HESTIA: AppIndicator fehlt
 

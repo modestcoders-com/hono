@@ -24,6 +24,9 @@ const tauriDB = {
   async listChannels() {
     return invoke('db_list_channels', { includeUnsubscribed: false })
   },
+  async listAllChannels() {
+    return invoke('db_list_channels', { includeUnsubscribed: true })
+  },
   async subscribeChannel(name, displayName = null, description = null, transport = 'nntp', visibility = 'public') {
     return invoke('db_subscribe_channel', { name, displayName, description, transport, visibility })
   },

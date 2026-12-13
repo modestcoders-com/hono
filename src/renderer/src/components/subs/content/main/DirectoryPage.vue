@@ -4,7 +4,6 @@ import { t } from '../../../../i18n/index.js'
 import {
   joinNostrGroup,
   loadDirectory,
-  openView,
   session,
 } from '../../../../stores/session.js'
 
@@ -17,11 +16,16 @@ function joined(id) {
   return session.channels.some(channel => channel.name === id)
 }
 
+function shortKey(value) {
+  if (!value) return ''
+  return `${value.slice(0, 10)}…${value.slice(-4)}`
+}
+
 async function refresh() {
   loading.value = true
   error.value = ''
   try {
-    await loadDirectory()
+    await loadDirectory({ refresh: true })
   } catch (e) {
     error.value = e?.message || String(e)
   } finally {
@@ -69,9 +73,22 @@ onMounted(refresh)
         <div v-else class="directory-cards">
           <article v-for="entry in entries" :key="entry.id" class="directory-card">
             <div class="directory-card-text">
-              <strong>{{ entry.name }}</strong>
+              <div class="directory-card-title">
+                <strong>{{ entry.name }}</strong>
+                <span v-if="entry.builtin" class="directory-badge">{{ t('directory.builtin') }}</span>
+                <span
+                  v-if="entry.disputed"
+                  class="directory-badge directory-badge-warn"
+                  :title="t('directory.disputedHint')"
+                >
+                  {{ t('directory.disputed') }}
+                </span>
+              </div>
               <code class="directory-id">{{ entry.id }}</code>
               <p v-if="entry.about">{{ entry.about }}</p>
+              <p v-if="entry.publisher" class="directory-publisher">
+                {{ t('directory.by', { key: shortKey(entry.publisher) }) }}
+              </p>
             </div>
             <button
               v-if="!joined(entry.id)"

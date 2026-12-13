@@ -338,21 +338,25 @@ fn ensure_basics(app: &tauri::AppHandle) -> Result<(), String> {
     let db_state = app.state::<DbState>();
     let conn = db_state.conn.lock().map_err(|e| e.to_string())?;
 
-    db::subscribe_channel_inner(
+    db::ensure_channel_once(
         &conn,
         ANNOUNCE_GROUP,
         Some("hono Hinweise"),
         Some("Meldungen zur App"),
         "nostr",
+        "group",
+        "public",
     )
     .map_err(|e| e.to_string())?;
 
-    db::subscribe_channel_inner(
+    db::ensure_channel_once(
         &conn,
         DIRECTORY_GROUP,
         Some("Gruppenverzeichnis"),
         Some("Öffentlich eingetragene Gruppen"),
         "nostr",
+        "group",
+        "public",
     )
     .map_err(|e| e.to_string())?;
 
@@ -452,15 +456,20 @@ async fn restart_subscription(app: tauri::AppHandle) {
         return;
     }
 
-    let group_ids: Vec<String> = groups.iter().map(|c| c.name.clone()).collect();
+    // Das Verzeichnis ist Infrastruktur, kein Chat: es wird auch abgefragt,
+    // wenn der Kanal in der Seitenleiste abbestellt wurde.
+    let mut listen_groups: Vec<String> = groups.iter().map(|c| c.name.clone()).collect();
+    if !listen_groups.iter().any(|name| name == DIRECTORY_GROUP) {
+        listen_groups.push(DIRECTORY_GROUP.to_string());
+    }
 
     let message_filter = Filter::new()
         .kinds(vec![KIND_NOTE])
-        .tag("h", group_ids.clone())
+        .tag("h", listen_groups.clone())
         .limit(300);
     let group_filter = Filter::new()
         .kinds(vec![KIND_GROUP])
-        .tag("d", group_ids)
+        .tag("d", listen_groups)
         .limit(100);
     // Direktnachrichten an mich. Ohne #p würde jedes Relais alles liefern.
     let dm_filter = Filter::new()
@@ -489,6 +498,58 @@ async fn restart_subscription(app: tauri::AppHandle) {
     let mut inner = state.inner.lock().await;
     inner.subscriptions = subscriptions;
     inner.consumer = Some(consumer);
+}
+
+/// Holt das Verzeichnis einmalig direkt von den Relais. Die offene
+/// Subscription hat eine begrenzte Menge; auf einem frischen Gerät oder nach
+/// längerer Pause würde ein alter Eintrag sonst nie ankommen.
+async fn sync_directory(app: &tauri::AppHandle) -> usize {
+    use std::time::Duration;
+
+    let relays = relays_for(app, false);
+    let Some(keys) = load_keys(app) else {
+        return 0;
+    };
+    if relays.is_empty() {
+        return 0;
+    }
+
+    let filter = Filter::new()
+        .kinds(vec![KIND_NOTE])
+        .tag("h", vec![DIRECTORY_GROUP.to_string()])
+        .limit(500);
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<(String, Event)>(128);
+    let handles = nostr::pool::RelayPool::subscribe(relays, vec![filter], tx);
+
+    let mut stored = 0usize;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(6);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        match tokio::time::timeout(remaining, rx.recv()).await {
+            Ok(Some((relay, event))) => {
+                if store_nostr_event(app, &relay, &event, &keys) {
+                    stored += 1;
+                }
+            }
+            _ => break,
+        }
+    }
+    for handle in handles {
+        handle.abort();
+    }
+    stored
+}
+
+/// Erneuert die Relais-Abos und lädt das Verzeichnis nach. Der Rückgabewert
+/// zählt neu gespeicherte Verzeichniseinträge.
+#[tauri::command]
+async fn nostr_refresh(app: tauri::AppHandle) -> Result<usize, String> {
+    require_transport(&app, "nostr")?;
+    restart_subscription(app.clone()).await;
+    Ok(sync_directory(&app).await)
 }
 
 /// Schreibt ein eingehendes Event in die Datenbank. Gibt `true` zurück, wenn
@@ -1504,8 +1565,9 @@ pub fn run() {
             let quit_i = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
             let show_i = MenuItem::with_id(app, "show", "Anzeigen", true, None::<&str>)?;
             let hide_i = MenuItem::with_id(app, "hide", "Ausblenden", true, None::<&str>)?;
+            let refresh_i = MenuItem::with_id(app, "refresh", "Jetzt abgleichen", true, None::<&str>)?;
 
-            let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
+            let menu = Menu::with_items(app, &[&show_i, &hide_i, &refresh_i, &quit_i])?;
 
             // libappindicator-sys panikt, wenn keine AppIndicator-Bibliothek
             // installiert ist ("Failed to load ayatana-appindicator3"). Das ist
@@ -1527,6 +1589,11 @@ pub fn run() {
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.hide();
                             }
+                        }
+                        // Die Oberfläche entscheidet, was zu tun ist: Relais-
+                        // Abos erneuern (Nostr) oder Artikel laden (Usenet).
+                        "refresh" => {
+                            let _ = app.emit("hono:refresh", ());
                         }
                         _ => {}
                     })
@@ -1633,6 +1700,7 @@ pub fn run() {
             nostr_join_group,
             nostr_post,
             nostr_restart,
+            nostr_refresh,
             nostr_open_dm,
             nostr_send_dm,
             db_get_announce,

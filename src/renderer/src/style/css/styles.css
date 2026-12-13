@@ -90,6 +90,39 @@ body,
   display: flex;
   flex-direction: row;
   padding: 5px 10px;
+  position: relative;
+}
+
+.hono-menu {
+  position: absolute;
+  top: 24px;
+  left: 4px;
+  z-index: 50;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--hono-border-strong);
+  border-radius: 8px;
+  background: var(--hono-bg-elevated);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.hono-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--hono-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hono-menu-item:hover {
+  background: var(--hono-bg-hover);
 }
 
 .appabout .hamburgermenu {
@@ -2207,6 +2240,37 @@ textarea:disabled {
 .directory-card-text strong {
   display: block;
   font-size: 13px;
+}
+
+.directory-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.directory-badge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--hono-bg-hover);
+  color: var(--hono-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.directory-badge-warn {
+  background: rgba(240, 160, 0, 0.18);
+  color: #b07c00;
+}
+
+:root[data-theme='dark'] .directory-badge-warn {
+  color: #f0c674;
+}
+
+.directory-publisher {
+  font-family: monospace;
 }
 
 .directory-id {

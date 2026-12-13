@@ -42,6 +42,10 @@ export class MemoryDB {
     return this.channels.filter(c => c.subscribed)
   }
 
+  async listAllChannels() {
+    return this.channels.map(c => ({ ...c }))
+  }
+
   async subscribeChannel(name, displayName = null, description = null, transport = 'nntp', visibility = 'public') {
     const existing = this.channels.find(c => c.name === name)
     if (existing) {
