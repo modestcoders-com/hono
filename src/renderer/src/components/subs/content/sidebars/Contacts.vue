@@ -17,6 +17,12 @@ async function chat(contact) {
 async function resume(thread) {
   await openDm(thread.name, thread.display_name)
 }
+
+/// Verkürzte Kennung für die Karte: Anfang und Ende, dazwischen Punkte.
+function shortAddress(address) {
+  if (!address) return ''
+  return address.length > 16 ? `${address.slice(0, 10)}…${address.slice(-4)}` : address
+}
 </script>
 
 <template>
@@ -39,10 +45,16 @@ async function resume(thread) {
         class="list-group-item contact-item contact-card"
         @click="chat(contact)"
       >
-        <Avatar :src="contact.avatar" :size="36" :alt="contact.name || t('contacts.avatarAlt')" />
+        <Avatar :src="contact.avatar" :size="40" :alt="contact.name || t('contacts.avatarAlt')" />
         <div class="media-body">
-          <strong>{{ contact.name || contact.address.slice(0, 12) }}</strong>
-          <p>{{ contact.is_self ? t('contacts.self') : (contact.about || t('contacts.startChat')) }}</p>
+          <div class="contact-name-row">
+            <strong>{{ contact.name || shortAddress(contact.address) }}</strong>
+            <span v-if="contact.is_self" class="contact-self">{{ t('contacts.self') }}</span>
+          </div>
+          <p v-if="contact.name" class="contact-id" :title="contact.address">
+            {{ shortAddress(contact.address) }}
+          </p>
+          <p v-if="contact.about" class="contact-about">{{ contact.about }}</p>
         </div>
         <span class="icon icon-mail" :title="t('contacts.startChat')" />
       </li>
@@ -53,24 +65,26 @@ async function resume(thread) {
           <p>{{ t('contacts.noneText') }}</p>
         </div>
       </li>
-      <div v-if="dmThreads.length" class="side-heading">{{ t('contacts.chats') }}</div>
-      <ul v-if="dmThreads.length" class="list-group">
-        <li
-          v-for="thread in dmThreads"
-          :key="thread.id"
-          class="list-group-item contact-item"
-          :class="{ active: session.activeChannelId === thread.id }"
-          @click="resume(thread)"
-        >
-          <span class="icon icon-mail" />
-          <div class="media-body">
-            <strong>{{ thread.display_name }}</strong>
-            <p>{{ t('contacts.chatHint') }}</p>
-          </div>
-        </li>
       </ul>
 
-      </ul>
+      <template v-if="dmThreads.length">
+        <div class="side-heading">{{ t('contacts.chats') }}</div>
+        <ul class="list-group">
+          <li
+            v-for="thread in dmThreads"
+            :key="thread.id"
+            class="list-group-item contact-item"
+            :class="{ active: session.activeChannelId === thread.id }"
+            @click="resume(thread)"
+          >
+            <span class="icon icon-mail" />
+            <div class="media-body">
+              <strong>{{ thread.display_name }}</strong>
+              <p>{{ t('contacts.chatHint') }}</p>
+            </div>
+          </li>
+        </ul>
+      </template>
     </template>
   </div>
 </template>

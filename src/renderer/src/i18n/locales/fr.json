@@ -78,7 +78,7 @@
   "contacts.switchTransport": "Changer de transport",
   "contacts.self": "moi",
   "contacts.none": "Aucun contact pour l'instant",
-  "contacts.noneText": "Seules les personnes ayant écrit dans vos groupes apparaissent ici. Les profils étrangers provenant de relais publics ne sont pas repris.",
+  "contacts.noneText": "Seules les personnes ayant écrit dans vos groupes ou en message privé apparaissent ici. Les profils étrangers provenant de relais publics ne sont pas repris.",
   "contacts.avatarAlt": "Contact",
   "contacts.noSelection": "Aucun contact sélectionné",
   "contacts.noSelectionText": "Sélectionnez quelqu'un dans la liste à gauche.",

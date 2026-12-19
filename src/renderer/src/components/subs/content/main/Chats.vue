@@ -5,6 +5,7 @@ import { onMounted, ref, watch } from 'vue'
 import { formatShort, t, tn } from '../../../../i18n/index.js'
 import {
   activeChannel,
+  avatarFor,
   loadForeignReactions,
   loadPosts,
   loadProfiles,
@@ -128,7 +129,7 @@ function startDm(post) {
         :style="{ marginLeft: depth * 18 + 'px' }"
       >
         <Avatar
-          :src="post.is_own ? session.profile.avatar : ''"
+          :src="avatarFor(post.author_address, post.is_own)"
           :size="40"
           :alt="post.author || t('chats.authorAlt')"
           class="post-avatar"

@@ -1066,10 +1066,11 @@ pub struct KnownPerson {
     pub is_blocked: bool,
 }
 
-/// Menschen, die in den eigenen Nostr-Gruppen geschrieben haben – plus man selbst.
-/// Usenet-Autoren bleiben draußen: ihre Adresse ist eine Mailadresse, ihr Profil
-/// gibt es nicht auf Relais.
+/// Menschen, die in den eigenen Nostr-Gruppen oder Direktnachrichten
+/// geschrieben haben – plus man selbst. Usenet-Autoren bleiben draußen: ihre
+/// Adresse ist eine Mailadresse, ihr Profil gibt es nicht auf Relais.
 pub fn known_people(conn: &Connection, me: &str) -> rusqlite::Result<Vec<KnownPerson>> {
+    let own = load_profile(conn).unwrap_or_default();
     let mut stmt = conn.prepare(
         "SELECT DISTINCT p.author_address,
                 COALESCE(c.name, ''),
@@ -1080,7 +1081,7 @@ pub fn known_people(conn: &Connection, me: &str) -> rusqlite::Result<Vec<KnownPe
          JOIN channels ch ON ch.id = p.channel_id
          LEFT JOIN profile_cache c ON c.pubkey = p.author_address
          LEFT JOIN contacts k ON k.address = p.author_address
-         WHERE ch.scope = 'group'
+         WHERE ch.scope IN ('group', 'dm')
            AND ch.transport = 'nostr'
            AND p.author_address IS NOT NULL
            AND p.author_address <> ''
@@ -1100,14 +1101,25 @@ pub fn known_people(conn: &Connection, me: &str) -> rusqlite::Result<Vec<KnownPe
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
-    if !me.is_empty() && !people.iter().any(|person| person.address == me) {
+    // Das eigene Profil steht in `profile`, nicht im Profil-Cache: Name und
+    // Avatar für die eigene Karte von dort nehmen.
+    for person in people.iter_mut().filter(|person| person.is_self) {
+        if !own.alias.trim().is_empty() {
+            person.name = own.alias.clone();
+        }
+        if !own.avatar.trim().is_empty() {
+            person.avatar = own.avatar.clone();
+        }
+    }
+
+    if !me.is_empty() && !people.iter().any(|person| person.is_self) {
         people.insert(
             0,
             KnownPerson {
                 address: me.to_string(),
-                name: String::new(),
+                name: own.alias,
                 about: String::new(),
-                avatar: String::new(),
+                avatar: own.avatar,
                 is_self: true,
                 is_blocked: false,
             },
@@ -1886,6 +1898,35 @@ mod contact_tests {
 
         let people = known_people(&conn, "").unwrap();
         assert!(people[0].is_blocked);
+    }
+
+    #[test]
+    fn selbstkarte_nutzt_das_eigene_profil() {
+        let conn = setup();
+        conn.execute(
+            "INSERT INTO profile (id, alias, mail, avatar) VALUES (1, 'myself', '', 'bild')",
+            [],
+        )
+        .unwrap();
+
+        let people = known_people(&conn, "mein-key").unwrap();
+        assert!(people[0].is_self);
+        assert_eq!(people[0].name, "myself");
+        assert_eq!(people[0].avatar, "bild");
+    }
+
+    #[test]
+    fn dm_gegenueber_erscheint_als_kontakt() {
+        let conn = setup();
+        let peer = "ab".repeat(32);
+        let dm = dm_channel(&conn, &peer, None).unwrap();
+        note(&conn, dm.id, &peer, "hallo");
+
+        let people = known_people(&conn, "mein-key").unwrap();
+        assert!(
+            people.iter().any(|person| person.address == peer && !person.is_self),
+            "DM-Gegenüber ist ein Kontakt"
+        );
     }
 }
 

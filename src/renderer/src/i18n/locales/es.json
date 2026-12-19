@@ -75,7 +75,7 @@
   "contacts.switchTransport": "Cambiar de transporte",
   "contacts.self": "yo",
   "contacts.none": "Todavía no hay contactos",
-  "contacts.noneText": "Aquí solo aparecen las personas que han escrito en tus grupos. Los perfiles ajenos de relés públicos no se incorporan.",
+  "contacts.noneText": "Aquí solo aparecen las personas que han escrito en tus grupos o en mensajes directos. Los perfiles ajenos de relés públicos no se incorporan.",
   "contacts.avatarAlt": "Contacto",
   "contacts.noSelection": "Ningún contacto seleccionado",
   "contacts.noSelectionText": "Selecciona a alguien de la lista a la izquierda.",

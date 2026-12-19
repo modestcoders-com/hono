@@ -1,17 +1,19 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-19, zuletzt: leeres AppImage-Fenster behoben)
+## ▶ Wiedereinstieg (Stand 2026-12-19, zuletzt: leeres AppImage-Fenster, Kontaktkarten)
 
-AppImage bündelt WebKitGTK nicht mehr (siehe Eintrag 19.12.). Kontaktkarten: Avatar/Alias/
-Kurz-ID. Erste DM ist über `tauri dev` angekommen (NIP-04 funktioniert also über zwei Geräte).
+AppImage bündelt WebKitGTK nicht mehr (siehe Eintrag 19.12.). Kontaktkarten zeigen Avatar,
+Alias groß und Kurz-ID; Selbstkarte nutzt das eigene Profil, DM-Gegenüber sind jetzt in der
+Kontaktliste. Erste DM ist über `tauri dev` angekommen (NIP-04 funktioniert also über zwei
+Geräte).
 
 **Offen (19.12.):**
-1. Gruppe „hono welcome" war auf Gerät B nicht sichtbar. Prüfen, ob ihr Verzeichniseintrag
-   auf den Relais liegt (`#h=hono-groups`); sonst Publish-Ergebnis anzeigen/auswerten. B muss
-   sie im Verzeichnis sehen und beitreten.
-2. Kontaktkarten: Selbstkarte zeigte Platzhalter, obwohl eigenes Profil einen Avatar hat
-   (`known_people` trug für die Selbstkarte Name/Avatar leer ein). Andere Autoren: Avatar in
-   `Chats.vue` nur für eigene Beiträge gesetzt. Alias groß, Kurz-ID klein darunter.
+1. Gruppe „hono official" (`hono-official-0ebyj2bw`) liegt auf nos.lol, damus.io und
+   bitcoiner.social im Verzeichnis (`#h=hono-groups`). Gerät B muss „Öffentliche Gruppen"
+   öffnen bzw. „Jetzt abgleichen" und beitreten – Gruppen erscheinen nicht von allein. Falls
+   der Eintrag dort trotzdem fehlt: Publish-Ergebnisse in `nostr_create_group` sichtbar
+   machen (werden derzeit verworfen).
+2. Kontaktkarten per Klick prüfen (Avatar/Selbstkarte/Kurz-ID); das ist UI, nicht im Test.
 3. NUC-Test mit aktuellem AppImage (WebKit-Update 2.54.5 auf beiden Rechnern).
 4. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
 5. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
@@ -38,6 +40,25 @@ dem Zielsystem (was es ohnehin brauchte – die Helfer waren immer vom System).
 
 Geprüft: neues AppImage gestartet, UI-Prozess mappt `/usr/lib/libwebkit2gtk-4.1.so.0.24.8`,
 die Helfer bleiben am Leben, keine „invalid message"-Zeilen mehr im Log.
+
+## 2026-12-19 — Kontaktkarten: Avatar, Alias groß, Kurz-ID; DM-Partner als Kontakt
+
+- `known_people` (Rust): Selbstkarte nimmt Alias/Avatar aus `profile` (vorher leer → nur
+  Platzhalter). Außerdem zählen Posts aus Direktnachrichten mit (`ch.scope IN ('group','dm')`),
+  damit das DM-Gegenüber als Kontaktkarte mit Profil erscheint. Tests:
+  `selbstkarte_nutzt_das_eigene_profil`, `dm_gegenueber_erscheint_als_kontakt`.
+- `Contacts.vue`: Avatar (40 px), Alias groß mit kleinem „ich"-Badge, darunter die Kurz-ID
+  (`abcdef1234…wxyz`, voll im `title`), optional die Beschreibung. Kaputte `<ul>`-Verschachtelung
+  (Chats-Liste innerhalb der Kontaktliste) aufgeräumt.
+- `Chats.vue`: Beitragsavatar für fremde Autoren über `avatarFor()` aus der Kontaktliste
+  (vorher nur eigenes Profil, fremde immer Platzhalter).
+- `loadProfiles()` lädt danach `loadContacts()` nach, damit Avatare sofort auf den Karten
+  stehen. `contacts.noneText` in allen sechs Sprachen um Direktnachrichten ergänzt.
+- `hono official`-Eintrag per WebSocket auf den Relais gefunden (`hono-official-0ebyj2bw`,
+  nos.lol/damus.io/bitcoiner.social) – Veröffentlichen funktioniert; Gerät B muss im
+  Verzeichnis beitreten.
+
+Geprüft: 69 Rust-Tests, Frontend-Build, AppImage-Neubau (58 MB) und Start mit DB-Kopie.
 
 ## 2026-12-13 abends — Zufalls-Gruppen-IDs (Wiedereinstieg)
 

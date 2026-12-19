@@ -75,7 +75,7 @@
   "contacts.switchTransport": "Switch transport",
   "contacts.self": "me",
   "contacts.none": "No contacts yet",
-  "contacts.noneText": "Only people who have written in your groups appear here. Foreign profiles from public relays are not imported.",
+  "contacts.noneText": "Only people who have written in your groups or direct messages appear here. Foreign profiles from public relays are not imported.",
   "contacts.avatarAlt": "Contact",
   "contacts.noSelection": "No contact selected",
   "contacts.noSelectionText": "Select someone from the list on the left.",

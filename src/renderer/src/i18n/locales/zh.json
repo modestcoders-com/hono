@@ -72,7 +72,7 @@
   "contacts.switchTransport": "切换传输方式",
   "contacts.self": "我",
   "contacts.none": "尚无联系人",
-  "contacts.noneText": "这里只显示在你的群组中发过言的人。来自公共中继的陌生资料不会被纳入。",
+  "contacts.noneText": "这里只显示在你的群组或私信中发过言的人。来自公共中继的陌生资料不会被纳入。",
   "contacts.avatarAlt": "联系人",
   "contacts.noSelection": "未选择联系人",
   "contacts.noSelectionText": "在左侧从列表中选择一位联系人。",

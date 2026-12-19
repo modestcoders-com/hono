@@ -75,7 +75,7 @@
   "contacts.switchTransport": "Transport wechseln",
   "contacts.self": "ich",
   "contacts.none": "Noch keine Kontakte",
-  "contacts.noneText": "Hier erscheinen nur Menschen, die in deinen Gruppen geschrieben haben. Fremde Profile von öffentlichen Relais werden nicht übernommen.",
+  "contacts.noneText": "Hier erscheinen nur Menschen, die in deinen Gruppen oder Direktnachrichten geschrieben haben. Fremde Profile von öffentlichen Relais werden nicht übernommen.",
   "contacts.avatarAlt": "Kontakt",
   "contacts.noSelection": "Kein Kontakt gewählt",
   "contacts.noSelectionText": "Wähle links jemanden aus der Liste.",

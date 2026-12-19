@@ -2398,6 +2398,47 @@ textarea:disabled {
   background: var(--hono-bg-hover);
 }
 
+.contact-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.contact-name-row strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-self {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--hono-bg-hover);
+  color: var(--hono-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.contact-id {
+  font-family: monospace;
+  font-size: 10px !important;
+  color: var(--hono-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .post-dm {
   margin-left: 4px;
   padding: 0 3px;

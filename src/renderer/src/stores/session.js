@@ -897,10 +897,20 @@ export async function loadProfiles() {
   ]
   if (!keys.length) return 0
   try {
-    return await invoke('nostr_fetch_profiles', { publicKeys: keys })
+    const added = await invoke('nostr_fetch_profiles', { publicKeys: keys })
+    // Avatare stehen im Profil-Cache; die Kontaktkarten sollen sie sofort zeigen.
+    await loadContacts()
+    return added
   } catch {
     return 0
   }
+}
+
+/// Avatar zu einer Adresse: eigenes Profil oder Kontaktliste (Profil-Cache).
+export function avatarFor(address, isOwn = false) {
+  if (isOwn) return session.profile.avatar || ''
+  if (!address) return ''
+  return session.contacts.find(entry => entry.address === address)?.avatar || ''
 }
 
 // ---------------------------------------------------------------- Direktnachrichten
