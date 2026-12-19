@@ -1322,6 +1322,7 @@ pub fn news_since(
          FROM posts p
          JOIN channels c ON c.id = p.channel_id
          WHERE c.scope = 'group' AND c.subscribed = 1
+           AND c.name <> 'hono-groups'
            AND c.transport = ?1
            AND datetime(p.created_at) > datetime(?2)
          ORDER BY p.created_at DESC
@@ -1369,17 +1370,34 @@ pub fn reactions_for(conn: &Connection, post_id: i64, me: &str) -> rusqlite::Res
 }
 
 /// Reaktion einer fremden Person eintragen. Gibt `true` zurück, wenn sie neu war.
+/// Eine Person hat höchstens eine Reaktion je Beitrag: ein neues Emoji ersetzt
+/// das vorherige.
 pub fn add_reaction(
     conn: &Connection,
     post_id: i64,
     emoji: &str,
     author: &str,
 ) -> rusqlite::Result<bool> {
-    let inserted = conn.execute(
-        "INSERT OR IGNORE INTO reactions (post_id, emoji, author) VALUES (?1, ?2, ?3)",
+    let existing: Option<String> = conn
+        .query_row(
+            "SELECT emoji FROM reactions WHERE post_id = ?1 AND author = ?2
+             ORDER BY id DESC LIMIT 1",
+            params![post_id, author],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if existing.as_deref() == Some(emoji) {
+        return Ok(false);
+    }
+    conn.execute(
+        "DELETE FROM reactions WHERE post_id = ?1 AND author = ?2",
+        params![post_id, author],
+    )?;
+    conn.execute(
+        "INSERT INTO reactions (post_id, emoji, author) VALUES (?1, ?2, ?3)",
         params![post_id, emoji, author],
     )?;
-    Ok(inserted > 0)
+    Ok(true)
 }
 
 pub fn post_id_for_message_id(
@@ -1413,22 +1431,31 @@ pub fn message_ids_for_posts(
     Ok(result)
 }
 
+/// Schaltet die Reaktion einer Person um. Eine Person hat höchstens eine
+/// Reaktion je Beitrag: ein anderes Emoji ersetzt das bisherige, dasselbe
+/// Emoji entfernt die Reaktion. Gibt `true` zurück, wenn danach eine Reaktion
+/// gesetzt ist, `false`, wenn keine mehr da ist.
 pub fn toggle_reaction(
     conn: &Connection,
     post_id: i64,
     emoji: &str,
     author: &str,
 ) -> rusqlite::Result<bool> {
-    let existing: Option<i64> = conn
+    let existing: Option<String> = conn
         .query_row(
-            "SELECT id FROM reactions WHERE post_id = ?1 AND emoji = ?2 AND author = ?3",
-            params![post_id, emoji, author],
+            "SELECT emoji FROM reactions WHERE post_id = ?1 AND author = ?2
+             ORDER BY id DESC LIMIT 1",
+            params![post_id, author],
             |row| row.get(0),
         )
         .optional()?;
 
-    if let Some(id) = existing {
-        conn.execute("DELETE FROM reactions WHERE id = ?1", params![id])?;
+    conn.execute(
+        "DELETE FROM reactions WHERE post_id = ?1 AND author = ?2",
+        params![post_id, author],
+    )?;
+
+    if existing.as_deref() == Some(emoji) {
         return Ok(false);
     }
 
@@ -2012,6 +2039,51 @@ mod isolation_tests {
         let summary = reactions_for(&conn, post_id, "ich").unwrap();
         assert_eq!(summary[0].count, 1);
         assert!(!summary[0].mine, "fremde Reaktion ist nicht meine");
+    }
+
+    #[test]
+    fn zweites_emoji_ersetzt_die_eigene_reaktion() {
+        let conn = setup();
+        let group = subscribe_channel_inner(&conn, "g1", None, None, "nostr").unwrap();
+        post(&conn, group.id, "a@b", "text");
+        let post_id = conn.last_insert_rowid();
+
+        assert!(toggle_reaction(&conn, post_id, "👍", "me").unwrap());
+        assert!(toggle_reaction(&conn, post_id, "❤️", "me").unwrap());
+
+        let summary = reactions_for(&conn, post_id, "me").unwrap();
+        assert_eq!(summary.len(), 1, "eine Person, eine Reaktion");
+        assert_eq!(summary[0].emoji, "❤️");
+        assert_eq!(summary[0].count, 1);
+        assert!(summary[0].mine);
+    }
+
+    #[test]
+    fn fremdes_zweites_emoji_ersetzt_die_reaktion() {
+        let conn = setup();
+        let group = subscribe_channel_inner(&conn, "g1", None, None, "nostr").unwrap();
+        post(&conn, group.id, "a@b", "text");
+        let post_id = conn.last_insert_rowid();
+
+        assert!(add_reaction(&conn, post_id, "👍", "fremd").unwrap());
+        assert!(add_reaction(&conn, post_id, "❤️", "fremd").unwrap());
+
+        let summary = reactions_for(&conn, post_id, "ich").unwrap();
+        assert_eq!(summary.len(), 1);
+        assert_eq!(summary[0].emoji, "❤️");
+    }
+
+    #[test]
+    fn verzeichnis_eintraege_stehen_nicht_in_den_news() {
+        let conn = setup();
+        let directory = subscribe_channel_inner(&conn, "hono-groups", None, None, "nostr").unwrap();
+        let group = subscribe_channel_inner(&conn, "g1", None, None, "nostr").unwrap();
+        post(&conn, directory.id, "a@b", "{\"id\":\"x\"}");
+        post(&conn, group.id, "a@b", "hallo");
+
+        let items = news_since(&conn, "nostr", "2026-11-21T00:00:00+00:00", 50).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].body, "hallo");
     }
 }
 

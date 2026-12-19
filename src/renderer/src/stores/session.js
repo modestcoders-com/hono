@@ -99,8 +99,25 @@ export function fail(message) {
   }, 9000)
 }
 
-export function openView(view) {
+export async function openView(view) {
   session.view = view
+  if (view !== 'groups') return
+
+  // Die Gruppenansicht zeigt nur Gruppen. Kommt man aus einer
+  // Direktnachricht, darf dort nicht weiter der alte DM-Chat stehenbleiben.
+  const current = activeChannel.value
+  if (current && current.scope === 'group') return
+
+  const next = session.channels.find(
+    channel =>
+      channel.transport === session.transport &&
+      channel.scope === 'group' &&
+      !INTERNAL_GROUPS.has(channel.name),
+  )
+  session.replyTo = null
+  session.activeChannelId = next?.id ?? null
+  if (next) localStorage.setItem(ACTIVE_KEY, String(next.id))
+  await loadPosts()
 }
 
 export async function init() {
@@ -112,7 +129,9 @@ export async function init() {
   session.channels = await db.listChannels()
 
   const stored = Number(localStorage.getItem(ACTIVE_KEY))
-  const usable = session.channels.filter(c => !INTERNAL_GROUPS.has(c.name))
+  const usable = session.channels.filter(
+    c => c.scope === 'group' && !INTERNAL_GROUPS.has(c.name),
+  )
   const exists = usable.some(c => c.id === stored)
   session.activeChannelId = exists ? stored : usable[0]?.id ?? null
 
@@ -328,9 +347,12 @@ export async function refreshChannels() {
   const db = await getDB()
   session.channels = await db.listChannels()
 
-  // Technische Kanäle taugen nicht als Startansicht; sie enthalten JSON.
+  // Technische Kanäle und Chats taugen nicht als Startansicht.
   const usable = session.channels.filter(
-    c => c.transport === session.transport && !INTERNAL_GROUPS.has(c.name),
+    c =>
+      c.transport === session.transport &&
+      c.scope === 'group' &&
+      !INTERNAL_GROUPS.has(c.name),
   )
   if (!usable.some(c => c.id === session.activeChannelId)) {
     session.activeChannelId = usable[0]?.id ?? null
@@ -500,6 +522,9 @@ async function refreshChannelsQuiet() {
 }
 
 export function setReplyTo(post) {
+  // In einer Direktnachricht gibt es nur ein Gespräch; ein Antwortbezug
+  // würde nur verwirren und ändert am Empfänger nichts.
+  if (activeChannel.value?.scope === 'dm') return
   session.replyTo = post
 }
 
@@ -514,6 +539,7 @@ export async function post(body, subject = null) {
   }
 
   if (activeChannel.value?.scope === 'dm') {
+    session.replyTo = null
     return postDm(body)
   }
 

@@ -1,23 +1,58 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-19, zuletzt: leeres AppImage-Fenster, Kontaktkarten)
+## ▶ Wiedereinstieg (Stand 2026-12-19, zuletzt: Ansichtswechsel, Verzeichnis, Reaktionen)
 
-AppImage bündelt WebKitGTK nicht mehr (siehe Eintrag 19.12.). Kontaktkarten zeigen Avatar,
-Alias groß und Kurz-ID; Selbstkarte nutzt das eigene Profil, DM-Gegenüber sind jetzt in der
-Kontaktliste. Erste DM ist über `tauri dev` angekommen (NIP-04 funktioniert also über zwei
-Geräte).
+Behoben: DM bleibt nicht mehr in der Gruppenansicht stehen; Home-News zeigen kein
+Verzeichnis-JSON; Verzeichnis-Einträge werden auch gespeichert, wenn `hono-groups` abbestellt
+ist; „Antworten" nur noch in Gruppen; eine Reaktion pro Person und Beitrag; eigener Kontakt
+nicht mehr in der Kontaktliste, Selbst-DM gibt eine klare Meldung.
 
 **Offen (19.12.):**
-1. Gruppe „hono official" (`hono-official-0ebyj2bw`) liegt auf nos.lol, damus.io und
-   bitcoiner.social im Verzeichnis (`#h=hono-groups`). Gerät B muss „Öffentliche Gruppen"
-   öffnen bzw. „Jetzt abgleichen" und beitreten – Gruppen erscheinen nicht von allein. Falls
-   der Eintrag dort trotzdem fehlt: Publish-Ergebnisse in `nostr_create_group` sichtbar
-   machen (werden derzeit verworfen).
-2. Kontaktkarten per Klick prüfen (Avatar/Selbstkarte/Kurz-ID); das ist UI, nicht im Test.
-3. NUC-Test mit aktuellem AppImage (WebKit-Update 2.54.5 auf beiden Rechnern).
-4. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
-5. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
-6. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+1. Reaktions-UI per Klick prüfen („…"-Knopf rechts unten, Picker öffnet nach rechts).
+2. NUC-Test mit aktuellem AppImage (WebKit 2.54.5 auf beiden Rechnern).
+3. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
+4. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+5. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+
+## 2026-12-19 — Verzeichnis-Speicherung, Ansichten, Reaktionen, eigener Kontakt
+
+**DM blieb in der Gruppenansicht stehen:** `openView('groups')` setzte nur `session.view`;
+`activeChannelId` zeigte weiter auf den DM-Kanal, bis man eine Gruppe anklickte. Jetzt wählt
+`openView('groups')` beim Verlassen einer DM den ersten Gruppenkanal (oder `null`) und lädt die
+Beiträge. `init` und `refreshChannels` wählen nur noch Kanäle mit `scope='group'` (nicht
+persönliche Seite/DM).
+
+**Verzeichnis-JSON in den News:** `news_since` schließt `hono-groups` aus. Test
+`verzeichnis_eintraege_stehen_nicht_in_den_news`.
+
+**Lokal keine öffentlichen Gruppen, auf dem anderen Rechner schon:** `hono-groups` war lokal
+abbestellt (0). `store_nostr_event` schaute über `list_channels_inner` (nur abonnierte) →
+Verzeichnis-Events wurden verworfen. Jetzt `channel_id_by_name` (auch abbestellt). Geprüft mit
+DB-Kopie, `hono-groups.subscribed=0`: Nach 20 s Start lagen beide Einträge lokal vor.
+
+**„Antworten" in DMs:** In einer DM gibt es nur ein Gespräch; der Knopf setzte nur einen
+verwirrenden „Antwort an …"-Banner (Routing blieb der DM-Kanal). Knopf nur noch bei
+`scope !== 'dm'`; `setReplyTo` ignoriert DMs, `post()` löscht `replyTo` vor `postDm`.
+
+**Reaktionen:** Trigger ist ein „…"-Knopf unten rechts in der Beitragsleiste; Picker und
+Reaktionschips rechtsbündig. `toggle_reaction` und `add_reaction` halten eine Reaktion pro
+Person/Beitrag (anderes Emoji ersetzt, gleiches entfernt). `nostr_react` veröffentlicht nur
+noch das Setzen, nicht das Entfernen (sonst zählte das Entfernen auf fremden Geräten als neue
+Reaktion). `nostr_fetch_reactions` sortiert fremde Ereignisse nach `created_at`, damit die
+neueste Reaktion gewinnt.
+
+**Eigener Kontakt / `UNIQUE constraint failed: channels.name`:** Eigene Karte aus der
+Kontaktliste ausgeblendet (`people = contacts ohne is_self`). `nostr_open_dm` und
+`nostr_send_dm` lehnen den eigenen Pubkey mit klarer Meldung ab (der eigene Name ist bereits
+die persönliche Seite → UNIQUE-Konflikt).
+
+**Zeit bis zur Zustellung (Antwort an Nutzer):** Bei offenen Verbindungen normalerweise
+unter 1–2 s nach Annahme durch ein Relais; bei getrennter Verbindung bis zu ~30 s
+(Reconnect-Backoff); nie, wenn Schreib-Relais und Lesen-Relais des Gegenübers sich nicht
+überlappen. Senden wartet sequenziell auf OK aller Schreib-Relais (timeout 12 s).
+
+Geprüft: 72 Rust-Tests, Frontend-Build, AppImage-Neubau (58 MB), DB-Kopie-Test für
+Verzeichnis. UI (Ansichten, Reaktionen, Kontaktliste) nicht per Klick geprüft.
 
 ## 2026-12-19 — Leeres AppImage-Fenster nach WebKit-Update
 

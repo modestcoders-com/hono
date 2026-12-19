@@ -46,6 +46,7 @@ async function loadReactions() {
 
 async function toggleReaction(post, emoji) {
   await react(post.id, emoji)
+  openPicker.value = null
   reactions.value = {
     ...reactions.value,
     [post.id]: await reactionsFor(post.id),
@@ -176,17 +177,21 @@ function startDm(post) {
           <p v-else class="post-text text-muted">{{ t('chats.headersOnly') }}</p>
 
           <div class="post-actions">
-            <button class="btn btn-mini" @click="reply(post)">
+            <button
+              v-if="activeChannel?.scope !== 'dm'"
+              class="btn btn-mini"
+              @click="reply(post)"
+            >
               <span class="icon icon-reply" /> {{ t('chats.reply') }}
             </button>
             <button
               v-if="session.transport === 'nostr'"
-              class="btn btn-mini"
+              class="post-more"
+              :class="{ active: openPicker === post.id }"
               :title="t('chats.react')"
+              :aria-label="t('chats.react')"
               @click="showPicker(post)"
-            >
-              <span class="icon icon-heart-empty" /> {{ t('chats.react') }}
-            </button>
+            >…</button>
           </div>
 
           <div v-if="openPicker === post.id && session.transport === 'nostr'" class="emoji-picker">

@@ -650,10 +650,12 @@ fn store_nostr_event(app: &tauri::AppHandle, _relay: &str, event: &Event, keys: 
             let Some(group) = event.first_tag("h") else {
                 return false;
             };
-            let Some(channel) = db::list_channels_inner(&conn)
-                .unwrap_or_default()
-                .into_iter()
-                .find(|c| c.name == group && c.transport == "nostr")
+            // Auch abbestellte Kanäle nachschlagen: `hono-groups` ist
+            // Infrastruktur für das Verzeichnis und darf nicht in der
+            // Seitenleiste stehen, muss aber seine Einträge speichern.
+            let Some(channel_id) = db::channel_id_by_name(&conn, &group, "nostr")
+                .ok()
+                .flatten()
             else {
                 return false;
             };
@@ -664,7 +666,7 @@ fn store_nostr_event(app: &tauri::AppHandle, _relay: &str, event: &Event, keys: 
                 .unwrap_or_else(|| event.pubkey[..12.min(event.pubkey.len())].to_string());
 
             let post = NewPost {
-                channel_id: channel.id,
+                channel_id,
                 article_number: None,
                 message_id: Some(event.id.clone()),
                 subject: String::new(),
@@ -931,6 +933,14 @@ fn nostr_open_dm(
         .filter(|value| !value.trim().is_empty())
         .or_else(|| db::contact_name(&conn, counterpart).ok().flatten());
 
+    // Der eigene Pubkey ist bereits der Name der persönlichen Seite; eine DM
+    // an sich selbst würde an der UNIQUE-Bedingung auf channels.name scheitern.
+    if let Ok(Some((_, me))) = db::load_identity(&conn) {
+        if counterpart == me {
+            return Err("Mit sich selbst gibt es keine Direktnachricht".into());
+        }
+    }
+
     db::dm_channel(&conn, counterpart, name.as_deref()).map_err(|e| e.to_string())
 }
 
@@ -953,6 +963,9 @@ async fn nostr_send_dm(
     }
 
     let keys = load_keys(&app).ok_or("Bitte zuerst eine Identität erzeugen")?;
+    if counterpart == keys.public_hex() {
+        return Err("Mit sich selbst gibt es keine Direktnachricht".into());
+    }
     let sealed = nostr::dm::encrypt(&keys, &counterpart, &body).map_err(|e| e.to_string())?;
 
     let mut event = Event::draft(
@@ -1232,14 +1245,19 @@ async fn nostr_react(app: tauri::AppHandle, post_id: i64, emoji: String) -> Resu
         (added, message_id)
     };
 
-    if let Some(target) = message_id {
-        let mut event = Event::draft(
-            7,
-            vec![vec!["e".to_string(), target]],
-            emoji,
-        );
-        keys.sign(&mut event).map_err(|e| e.to_string())?;
-        nostr::pool::publish(&relays_for(&app, true), &event).await;
+    // Nur eine gesetzte Reaktion wird veröffentlicht. Beim Entfernen wird
+    // lokal gelöscht, aber kein neues kind-7-Event verschickt (sonst würde
+    // das Entfernen auf anderen Geräten als weitere Reaktion gelten).
+    if added {
+        if let Some(target) = message_id {
+            let mut event = Event::draft(
+                7,
+                vec![vec!["e".to_string(), target]],
+                emoji,
+            );
+            keys.sign(&mut event).map_err(|e| e.to_string())?;
+            nostr::pool::publish(&relays_for(&app, true), &event).await;
+        }
     }
 
     Ok(added)
@@ -1355,7 +1373,7 @@ async fn nostr_fetch_reactions(app: tauri::AppHandle, post_ids: Vec<i64>) -> Res
     let (tx, mut rx) = tokio::sync::mpsc::channel::<(String, Event)>(64);
     let handles = nostr::pool::RelayPool::subscribe(relays, vec![filter], tx);
 
-    let mut added = 0usize;
+    let mut incoming: Vec<(u64, i64, String, String)> = Vec::new();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(4);
     loop {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -1374,15 +1392,28 @@ async fn nostr_fetch_reactions(app: tauri::AppHandle, post_ids: Vec<i64>) -> Res
                 if emoji.is_empty() || emoji.chars().count() > 8 {
                     continue;
                 }
-                let db_state = app.state::<DbState>();
-                let Ok(conn) = db_state.conn.lock() else {
-                    continue;
-                };
-                if db::add_reaction(&conn, post_id, emoji, &event.pubkey).unwrap_or(false) {
-                    added += 1;
-                }
+                incoming.push((
+                    event.created_at,
+                    post_id,
+                    emoji.to_string(),
+                    event.pubkey.clone(),
+                ));
             }
             _ => break,
+        }
+    }
+
+    // Älteste zuerst anwenden: hat jemand mehrfach reagiert, gewinnt die
+    // neueste Reaktion.
+    incoming.sort_by_key(|(created_at, ..)| *created_at);
+    let mut added = 0usize;
+    for (_created_at, post_id, emoji, author) in incoming {
+        let db_state = app.state::<DbState>();
+        let Ok(conn) = db_state.conn.lock() else {
+            continue;
+        };
+        if db::add_reaction(&conn, post_id, &emoji, &author).unwrap_or(false) {
+            added += 1;
         }
     }
 

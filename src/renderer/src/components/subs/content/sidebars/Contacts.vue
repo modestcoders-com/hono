@@ -1,8 +1,13 @@
 <script setup>
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import Avatar from '../../../Avatar.vue'
 import { t } from '../../../../i18n/index.js'
 import { dmThreads, loadContacts, openDm, openView, session } from '../../../../stores/session.js'
+
+// Der eigene Eintrag wäre nur eine Karte zu sich selbst: eine DM an den
+// eigenen Schlüssel ist kein sinnvoller Chat (und kollidiert mit der
+// persönlichen Seite). Das eigene Profil steht in der Home-Seitenleiste.
+const people = computed(() => session.contacts.filter(contact => !contact.is_self))
 
 onMounted(loadContacts)
 watch(() => session.transport, loadContacts)
@@ -40,7 +45,7 @@ function shortAddress(address) {
     <template v-else>
       <ul class="list-group">
       <li
-        v-for="contact in session.contacts"
+        v-for="contact in people"
         :key="contact.address"
         class="list-group-item contact-item contact-card"
         @click="chat(contact)"
@@ -49,7 +54,6 @@ function shortAddress(address) {
         <div class="media-body">
           <div class="contact-name-row">
             <strong>{{ contact.name || shortAddress(contact.address) }}</strong>
-            <span v-if="contact.is_self" class="contact-self">{{ t('contacts.self') }}</span>
           </div>
           <p v-if="contact.name" class="contact-id" :title="contact.address">
             {{ shortAddress(contact.address) }}
@@ -59,7 +63,7 @@ function shortAddress(address) {
         <span class="icon icon-mail" :title="t('contacts.startChat')" />
       </li>
 
-      <li v-if="!session.contacts.length" class="list-group-item empty-state">
+      <li v-if="!people.length" class="list-group-item empty-state">
         <div class="media-body">
           <strong>{{ t('contacts.none') }}</strong>
           <p>{{ t('contacts.noneText') }}</p>
