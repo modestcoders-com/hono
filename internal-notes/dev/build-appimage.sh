@@ -136,6 +136,15 @@ else
   echo "WARNUNG: $LIB_APPINDICATOR fehlt; das AppImage bekommt keinen Tray-Support."
 fi
 
+# WebKitGTK nicht bündeln: Der UI-Prozess lädt zwar die Bibliothek aus dem
+# AppDir, die Hilfsprozesse (WebKitWebProcess/WebKitNetworkProcess) startet er
+# aber immer über den eingebauten absoluten Pfad /usr/lib/webkit2gtk-4.1 – also
+# vom System. Nach einem WebKit-Update (18.12.: 2.54.4 → 2.54.5) passen UI und
+# Helfer nicht mehr zusammen ("Received invalid message"), und das Fenster
+# bleibt leer. UI und Helfer müssen aus demselben Paket kommen, deshalb beide
+# vom System verwenden.
+DEPLOY+=(--exclude-library "libwebkit2gtk-4.1.so*" --exclude-library "libjavascriptcoregtk-4.1.so*")
+
 # Das GTK-Plugin sammelt GTK, GStreamer und die Pixbuf-Loader ein. Es scheitert
 # auf Systemen, deren gdk-pixbuf2 keine Loader mehr nach
 # /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/ legt (bekannte 2.44/glycin-Regression).

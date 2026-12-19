@@ -1,6 +1,45 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-13 abends, zuletzt: Zufalls-Gruppen-IDs)
+## ▶ Wiedereinstieg (Stand 2026-12-19, zuletzt: leeres AppImage-Fenster behoben)
+
+AppImage bündelt WebKitGTK nicht mehr (siehe Eintrag 19.12.). Kontaktkarten: Avatar/Alias/
+Kurz-ID. Erste DM ist über `tauri dev` angekommen (NIP-04 funktioniert also über zwei Geräte).
+
+**Offen (19.12.):**
+1. Gruppe „hono welcome" war auf Gerät B nicht sichtbar. Prüfen, ob ihr Verzeichniseintrag
+   auf den Relais liegt (`#h=hono-groups`); sonst Publish-Ergebnis anzeigen/auswerten. B muss
+   sie im Verzeichnis sehen und beitreten.
+2. Kontaktkarten: Selbstkarte zeigte Platzhalter, obwohl eigenes Profil einen Avatar hat
+   (`known_people` trug für die Selbstkarte Name/Avatar leer ein). Andere Autoren: Avatar in
+   `Chats.vue` nur für eigene Beiträge gesetzt. Alias groß, Kurz-ID klein darunter.
+3. NUC-Test mit aktuellem AppImage (WebKit-Update 2.54.5 auf beiden Rechnern).
+4. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
+5. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+6. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+
+## 2026-12-19 — Leeres AppImage-Fenster nach WebKit-Update
+
+**Symptom:** AppImage öffnet leeren Fensterrahmen (transparent, kein Inhalt) auf beiden
+Rechnern; `tauri dev` funktioniert.
+
+**Ursache:** linuxdeploy bundelte `libwebkit2gtk-4.1` (2.54.4) und `libjavascriptcoregtk`
+(2.54.4), aber **nicht** die WebKit-Hilfsprozesse. Der UI-Prozess startet
+`/usr/lib/webkit2gtk-4.1/WebKitWebProcess` und `WebKitNetworkProcess` über einen
+eingebauten absoluten Pfad – die kommen also vom System. Am 15.12. wurde `webkit2gtk-4.1`
+im System auf 2.54.5 aktualisiert: UI 2.54.4 ↔ Helfer 2.54.5 → „Received invalid message"
+(`NetworkProcess_HasLocalStorageOrCookies`), Helfer starben nach ~1,5 s, Fenster blieb leer.
+Nachgewiesen per `/proc/<pid>/maps` (gebündelte Lib) und Prozessbeobachtung (System-Helfer,
+die nach ~2 s verschwinden).
+
+**Fix:** `build-appimage.sh` schließt beide WebKit-Bibliotheken vom Bundling aus
+(`--exclude-library`). UI-Prozess und Helfer kommen so aus demselben Systempaket.
+AppImage schrumpft von 102 MB auf 58 MB. Hinweis: damit braucht das AppImage WebKitGTK auf
+dem Zielsystem (was es ohnehin brauchte – die Helfer waren immer vom System).
+
+Geprüft: neues AppImage gestartet, UI-Prozess mappt `/usr/lib/libwebkit2gtk-4.1.so.0.24.8`,
+die Helfer bleiben am Leben, keine „invalid message"-Zeilen mehr im Log.
+
+## 2026-12-13 abends — Zufalls-Gruppen-IDs (Wiedereinstieg)
 
 Gruppen-IDs werden beim Anlegen automatisch als `slug-xxxxxxxx` erzeugt, die ID steht hinter
 „ID selbst festlegen“, Listen zeigen die Kurzform mit Kopierknopf. Alles committet.
@@ -18,20 +57,6 @@ schon als Kontaktkarte. Vor jeder Codeänderung prüfen, was davon erwartbar ist
 - Mögliche echte Fehler, falls das Verzeichnis den Eintrag nicht zeigt: Schreib-Relais
   (`write_relays`) ≠ Lese-Relais, `public`-Häkchen nicht gesetzt, Publish abgelehnt (OK-Status
   wird nirgends angezeigt), oder B hat den Abgleich noch nicht ausgelöst.
-
-Offen:
-1. Befund oben eingrenzen: Eintrag im Verzeichnis sichtbar? Wenn nein: Publish-Ergebnis
-   anzeigen (die `PublishOutcome`s werden verworfen).
-2. **Kontaktkarten** (Wunsch des Nutzers, noch nicht gebaut): Avatare werden dort nicht
-   angezeigt; Alias soll groß stehen, die verkürzte ID klein darunter.
-3. **NUC-Test**: `libayatana-appindicator3` ist mitgebündelt, Tray-Ausfall stürzt nicht mehr
-   ab. Auf HESTIA mit dem aktuellen AppImage prüfen.
-4. **Private Gruppen sind nur ungelistet, nicht geheim.** Wer die ID kennt, liest mit.
-   Echte Zugangskontrolle bräuchte NIP-29 oder Gruppen-Verschlüsselung.
-5. Offene Designfrage: Erst-Publisher für eine Gruppen-ID festnageln (TOFU) und bei
-   abweichendem Schlüssel warnen? Bisher wird nur sichtbar gemacht, nicht verhindert.
-6. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
-7. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
 
 ## 2026-12-13 — Gruppen-IDs: Slug plus Zufall
 
