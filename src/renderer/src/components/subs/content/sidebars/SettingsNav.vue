@@ -6,7 +6,6 @@ import { session } from '../../../../stores/session.js'
 const tabs = [
   { id: 'nostr', labelKey: 'transport.nostr', icon: 'icon-network', transport: 'nostr' },
   { id: 'usenet', labelKey: 'transport.usenet', icon: 'icon-newspaper', transport: 'usenet' },
-  { id: 'profile', labelKey: 'profile.title', icon: 'icon-user' },
   { id: 'appearance', labelKey: 'appearance.title', icon: 'icon-adjust' },
 ]
 </script>

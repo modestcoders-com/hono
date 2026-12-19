@@ -306,5 +306,18 @@
   "announce.placeholder": "оставь пустым, чтобы показывать всё",
   "announce.save": "Сохранить",
   "announce.saved": "Ключ объявлений сохранён",
-  "announce.hint": "При сохранении npub преобразуется в hex-ключ."
+  "announce.hint": "При сохранении npub преобразуется в hex-ключ.",
+  "home.editProfile": "Изменить",
+  "home.cancel": "Отмена",
+  "home.reply": "Ответить",
+  "home.replyTo": "Ответить {name}",
+  "home.commentPlaceholder": "Написать комментарий …",
+  "toast.commentSent": "Комментарий отправлен",
+  "profile.removeAvatar": "Удалить изображение",
+  "nav.dms": "Сообщения",
+  "contacts.writeMessage": "Написать сообщение",
+  "dms.none": "Нет чатов",
+  "dms.noneText": "Откройте человека в разделе «Контакты» и напишите ему сообщение.",
+  "dms.noSelection": "Чат не выбран",
+  "dms.noSelectionText": "Выберите чат слева или напишите контакту."
 }

@@ -294,5 +294,18 @@
   "announce.placeholder": "leer lassen, um alles anzuzeigen",
   "announce.save": "Speichern",
   "announce.saved": "Hinweis-Schlüssel gespeichert",
-  "announce.hint": "npub wird beim Speichern in den Hex-Schlüssel umgewandelt."
+  "announce.hint": "npub wird beim Speichern in den Hex-Schlüssel umgewandelt.",
+  "home.editProfile": "Bearbeiten",
+  "home.cancel": "Abbrechen",
+  "home.reply": "Antworten",
+  "home.replyTo": "Antwort an {name}",
+  "home.commentPlaceholder": "Kommentar schreiben …",
+  "toast.commentSent": "Kommentar gesendet",
+  "profile.removeAvatar": "Bild entfernen",
+  "nav.dms": "Nachrichten",
+  "contacts.writeMessage": "Nachricht schreiben",
+  "dms.none": "Keine Chats",
+  "dms.noneText": "Öffne unter „Kontakte“ eine Person und schreibe ihr eine Nachricht.",
+  "dms.noSelection": "Kein Chat gewählt",
+  "dms.noSelectionText": "Wähle links einen Chat oder schreibe einem Kontakt."
 }

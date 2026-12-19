@@ -294,5 +294,18 @@
   "announce.placeholder": "dejar vacío para mostrar todo",
   "announce.save": "Guardar",
   "announce.saved": "Clave de avisos guardada",
-  "announce.hint": "npub se convierte en la clave hexadecimal al guardar."
+  "announce.hint": "npub se convierte en la clave hexadecimal al guardar.",
+  "home.editProfile": "Editar",
+  "home.cancel": "Cancelar",
+  "home.reply": "Responder",
+  "home.replyTo": "Responder a {name}",
+  "home.commentPlaceholder": "Escribir un comentario …",
+  "toast.commentSent": "Comentario enviado",
+  "profile.removeAvatar": "Quitar imagen",
+  "nav.dms": "Mensajes",
+  "contacts.writeMessage": "Enviar mensaje",
+  "dms.none": "Sin chats",
+  "dms.noneText": "Abre una persona en «Contactos» y escríbele un mensaje.",
+  "dms.noSelection": "Ningún chat seleccionado",
+  "dms.noSelectionText": "Elige un chat a la izquierda o escribe a un contacto."
 }

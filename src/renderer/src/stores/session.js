@@ -101,6 +101,21 @@ export function fail(message) {
 
 export async function openView(view) {
   session.view = view
+
+  // PM-Ansicht: nur ein Direktnachricht-Kanal darf dort aktiv sein.
+  if (view === 'dm') {
+    const current = activeChannel.value
+    if (current && current.scope === 'dm') return
+    const next = session.channels.find(
+      channel => channel.transport === session.transport && channel.scope === 'dm',
+    )
+    session.replyTo = null
+    session.activeChannelId = next?.id ?? null
+    if (next) localStorage.setItem(ACTIVE_KEY, String(next.id))
+    await loadPosts()
+    return
+  }
+
   if (view !== 'groups') return
 
   // Die Gruppenansicht zeigt nur Gruppen. Kommt man aus einer
@@ -189,6 +204,8 @@ async function subscribeIncoming() {
   const { listen } = await import('@tauri-apps/api/event')
   unwatchNostr = await listen('nostr:incoming', async () => {
     await loadPosts()
+    // Kommentare auf der eigenen Seite landen in der persönlichen Pinnwand.
+    if (session.view === 'home') await loadPersonal()
   })
   // „Jetzt abgleichen“ aus dem Tray-Menü.
   unwatchRefresh = await listen('hono:refresh', async () => {
@@ -669,6 +686,25 @@ export async function postPersonal(body) {
     return false
   } finally {
     session.busy = false
+  }
+}
+
+/// Kommentiert einen Beitrag der eigenen Seite (oder einen Kommentar darauf).
+export async function postComment(postId, body) {
+  const text = body.trim()
+  if (!text) return false
+  if (!session.nostr.hasIdentity) {
+    fail(t('error.needIdentity'))
+    return false
+  }
+  try {
+    await invoke('nostr_comment', { postId, body: text })
+    await loadPersonal()
+    notify(t('toast.commentSent'))
+    return true
+  } catch (error) {
+    fail(errorText(error))
+    return false
   }
 }
 

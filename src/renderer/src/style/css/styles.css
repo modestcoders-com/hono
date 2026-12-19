@@ -2475,3 +2475,273 @@ textarea:disabled {
 .post-dm:hover {
   color: var(--hono-accent);
 }
+
+/* ------------------------------------------------------------ Eigene Seite (Home) */
+
+.home-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 18px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--hono-bg-elevated);
+  border: 1px solid var(--hono-border);
+  border-radius: 10px;
+}
+
+.profile-header-avatar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-header-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 110px;
+}
+
+.profile-header-text strong {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-header-text p {
+  margin: 0;
+  color: var(--hono-muted);
+  font-size: 12px;
+}
+
+.profile-header-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.profile-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--hono-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hono-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.profile-edit-btn:hover {
+  background: var(--hono-bg-hover);
+  color: var(--hono-text);
+}
+
+.profile-avatar-edit {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.profile-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 10px;
+  text-align: center;
+}
+
+.profile-avatar-remove {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hono-muted);
+  font-size: 10px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.news-strip {
+  border: 1px solid var(--hono-border);
+  border-radius: 8px;
+  background: var(--hono-bg-soft);
+  overflow: hidden;
+}
+
+.news-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.news-strip-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hono-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.news-strip-caret {
+  color: var(--hono-muted);
+}
+
+.news-strip .news-list {
+  padding: 0 10px 8px;
+}
+
+.home-composer {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  border: 1px solid var(--hono-border-strong);
+  border-radius: 8px;
+  background: var(--hono-bg-soft);
+  overflow: hidden;
+}
+
+.home-composer:focus-within {
+  border-color: var(--hono-accent);
+}
+
+.home-composer textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--hono-text);
+  padding: 10px 12px;
+  resize: vertical;
+  min-height: 64px;
+  font-family: inherit;
+}
+
+.home-composer-send {
+  flex: none;
+  border: none;
+  border-left: 1px solid var(--hono-border-strong);
+  border-radius: 0;
+  padding: 0 18px;
+  cursor: pointer;
+}
+
+.home-hint {
+  margin: 0;
+}
+
+.home-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-post {
+  border: 1px solid var(--hono-border);
+  border-radius: 8px;
+  background: var(--hono-bg-elevated);
+  overflow: hidden;
+}
+
+.home-post-main {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 8px 56px;
+  border-top: 1px solid var(--hono-border);
+}
+
+.comment-item {
+  display: flex;
+  gap: 8px;
+}
+
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-reply-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hono-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.comment-reply-btn:hover {
+  color: var(--hono-text);
+}
+
+.comment-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px 12px 10px 56px;
+  border-top: 1px solid var(--hono-border);
+}
+
+.comment-box textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  height: 32px;
+  resize: none;
+  padding: 6px 8px;
+}
+
+.comment-reply-banner {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--hono-muted);
+}
+
+.profile-message-btn {
+  margin-left: auto;
+  flex: none;
+}

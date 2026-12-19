@@ -1,7 +1,6 @@
 <script setup>
 import { session } from '../../../../stores/session.js'
 import AppearanceSettings from '../settings/AppearanceSettings.vue'
-import ProfileSettings from '../settings/ProfileSettings.vue'
 import UsenetSettings from '../settings/UsenetSettings.vue'
 import GroupFilterSettings from '../settings/GroupFilterSettings.vue'
 import NostrIdentitySettings from '../settings/NostrIdentitySettings.vue'
@@ -20,10 +19,6 @@ import AnnounceSettings from '../settings/AnnounceSettings.vue'
     <div v-show="session.settingsTab === 'usenet'">
       <UsenetSettings />
       <GroupFilterSettings />
-    </div>
-
-    <div v-show="session.settingsTab === 'profile'">
-      <ProfileSettings />
     </div>
 
     <div v-show="session.settingsTab === 'appearance'">

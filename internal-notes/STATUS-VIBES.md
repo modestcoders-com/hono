@@ -1,18 +1,27 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-19, zuletzt: Ansichtswechsel, Verzeichnis, Reaktionen)
+## ▶ Wiedereinstieg (Stand 2026-12-19 nachmittags, zuletzt: Home = eigene Seite, 5 Tabs)
 
-Behoben: DM bleibt nicht mehr in der Gruppenansicht stehen; Home-News zeigen kein
-Verzeichnis-JSON; Verzeichnis-Einträge werden auch gespeichert, wenn `hono-groups` abbestellt
-ist; „Antworten" nur noch in Gruppen; eine Reaktion pro Person und Beitrag; eigener Kontakt
-nicht mehr in der Kontaktliste, Selbst-DM gibt eine klare Meldung.
+**Umgesetzt (committet):** Home ist jetzt die eigene Seite (Profilkopf mit Bearbeiten direkt
+dort inkl. Avatar, Composer, eigene Beiträge mit Kommentaren; News nur noch als Streifen).
+`Profil` ist aus den Einstellungen raus (`ProfileSettings.vue` gelöscht). Links fünf Tabs:
+Home, Kontakte (Buddy-Pages: Karte öffnet Personenseite mit „Nachricht schreiben“), Nachrichten
+(PM-Threads getrennt), Gruppen, Einstellungen. Home blendet die zweite Spalte aus.
+
+**Kommentare auf der eigenen Seite:** `nostr_comment` (kind 1 mit `e` auf Elternbeitrag, `p`
+auf Autor + mich), `store_nostr_event` ordnet kind-1 ohne `h` per `e`-Elternbeitrag der
+persönlichen Seite zu (auch Antworten auf Kommentare). Abo `comment_filter` (#p = ich, kind 1).
+Kommentar-Antworten hängen am Wurzelbeitrag; UI zeigt sie eingerückt.
 
 **Offen (19.12.):**
-1. Reaktions-UI per Klick prüfen („…"-Knopf rechts unten, Picker öffnet nach rechts).
-2. NUC-Test mit aktuellem AppImage (WebKit 2.54.5 auf beiden Rechnern).
+1. Kommentare/Profil-Bearbeitung auf echter DB per Klick prüfen (Browser-Test nur im
+   Memory-Modus: Edit → Save → Header zeigt Namen; 5 Tabs, leere Zustände gesehen).
+2. Reaktions-UI per Klick prüfen; NUC-Test mit aktuellem AppImage.
 3. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
 4. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
 5. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+6. Profilname unbekannter Kommentatoren erst nach `nostr_fetch_profiles` (Gruppen-Chat
+   besuchen), nicht automatisch beim Kommentar-Eingang.
 
 ## 2026-12-19 — Verzeichnis-Speicherung, Ansichten, Reaktionen, eigener Kontakt
 

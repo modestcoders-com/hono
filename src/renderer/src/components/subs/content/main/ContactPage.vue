@@ -4,7 +4,7 @@ import Avatar from '../../../Avatar.vue'
 import MarkdownText from '../../../MarkdownText.vue'
 import { errorText, invoke } from '../../../../services/api.js'
 import { formatDate, t } from '../../../../i18n/index.js'
-import { fail, session } from '../../../../stores/session.js'
+import { fail, openDm, session } from '../../../../stores/session.js'
 
 const notes = ref([])
 const loading = ref(false)
@@ -48,6 +48,11 @@ function when(value) {
     minute: '2-digit',
   })
 }
+
+async function writeMessage() {
+  if (!contact.value) return
+  await openDm(contact.value.address, contact.value.name || null)
+}
 </script>
 
 <template>
@@ -66,6 +71,14 @@ function when(value) {
             <strong>{{ contact.name || contact.address.slice(0, 12) }}</strong>
             <code class="identity-value">{{ contact.address }}</code>
           </div>
+          <button
+            v-if="!isSelf && session.transport === 'nostr'"
+            type="button"
+            class="btn btn-primary btn-mini profile-message-btn"
+            @click="writeMessage"
+          >
+            <span class="icon icon-mail" /> {{ t('contacts.writeMessage') }}
+          </button>
         </div>
 
         <p v-if="isSelf" class="profile-hint">{{ t('contacts.ownPage') }}</p>

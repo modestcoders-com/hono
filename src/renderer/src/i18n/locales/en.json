@@ -294,5 +294,18 @@
   "announce.placeholder": "leave empty to show everything",
   "announce.save": "Save",
   "announce.saved": "Notice key saved",
-  "announce.hint": "npub is converted to the hex key when saving."
+  "announce.hint": "npub is converted to the hex key when saving.",
+  "home.editProfile": "Edit",
+  "home.cancel": "Cancel",
+  "home.reply": "Reply",
+  "home.replyTo": "Reply to {name}",
+  "home.commentPlaceholder": "Write a comment …",
+  "toast.commentSent": "Comment sent",
+  "profile.removeAvatar": "Remove image",
+  "nav.dms": "Messages",
+  "contacts.writeMessage": "Send message",
+  "dms.none": "No chats",
+  "dms.noneText": "Open a person under “Contacts” and send them a message.",
+  "dms.noSelection": "No chat selected",
+  "dms.noSelectionText": "Pick a chat on the left or message a contact."
 }

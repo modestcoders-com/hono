@@ -1475,6 +1475,12 @@ pub fn find_post_by_message_id(
         .optional()
 }
 
+pub fn find_post_by_id(conn: &Connection, id: i64) -> rusqlite::Result<Option<Post>> {
+    let sql = format!("SELECT {POST_COLUMNS} FROM posts WHERE id = ?1");
+    conn.query_row(&sql, params![id], row_to_post)
+        .optional()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

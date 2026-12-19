@@ -4,8 +4,9 @@ import { session, openView } from '../../../stores/session.js'
 
 const views = [
   { id: 'home', icon: 'icon-home', key: 'nav.home' },
+  { id: 'contacts', icon: 'icon-user', key: 'nav.contacts' },
+  { id: 'dm', icon: 'icon-mail', key: 'nav.dms' },
   { id: 'groups', icon: 'icon-chat', key: 'nav.groups' },
-  { id: 'contacts', icon: 'icon-users', key: 'nav.contacts' },
   { id: 'settings', icon: 'icon-cog', key: 'nav.settings' },
 ]
 
@@ -41,7 +42,7 @@ const views = [
 
 .btn-vertical {
     width: 100%;
-    height: calc((100vh - 52px)/ 4);
+    height: calc((100vh - 52px)/ 5);
     border-radius: 0px;
 }
 

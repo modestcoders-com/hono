@@ -288,5 +288,18 @@
   "announce.placeholder": "留空以显示全部",
   "announce.save": "保存",
   "announce.saved": "公告密钥已保存",
-  "announce.hint": "保存时 npub 会转换为十六进制密钥。"
+  "announce.hint": "保存时 npub 会转换为十六进制密钥。",
+  "home.editProfile": "编辑",
+  "home.cancel": "取消",
+  "home.reply": "回复",
+  "home.replyTo": "回复 {name}",
+  "home.commentPlaceholder": "写评论…",
+  "toast.commentSent": "评论已发送",
+  "profile.removeAvatar": "移除图片",
+  "nav.dms": "消息",
+  "contacts.writeMessage": "发送消息",
+  "dms.none": "没有聊天",
+  "dms.noneText": "在“联系人”中打开某人并给他发消息。",
+  "dms.noSelection": "未选择聊天",
+  "dms.noSelectionText": "在左侧选择一个聊天或给联系人发消息。"
 }

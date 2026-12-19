@@ -300,5 +300,18 @@
   "announce.placeholder": "laisser vide pour tout afficher",
   "announce.save": "Enregistrer",
   "announce.saved": "Clé des annonces enregistrée",
-  "announce.hint": "La npub est convertie en clé hexadécimale lors de l'enregistrement."
+  "announce.hint": "La npub est convertie en clé hexadécimale lors de l'enregistrement.",
+  "home.editProfile": "Modifier",
+  "home.cancel": "Annuler",
+  "home.reply": "Répondre",
+  "home.replyTo": "Répondre à {name}",
+  "home.commentPlaceholder": "Écrire un commentaire …",
+  "toast.commentSent": "Commentaire envoyé",
+  "profile.removeAvatar": "Retirer l'image",
+  "nav.dms": "Messages",
+  "contacts.writeMessage": "Envoyer un message",
+  "dms.none": "Aucune discussion",
+  "dms.noneText": "Ouvrez une personne dans « Contacts » et écrivez-lui un message.",
+  "dms.noSelection": "Aucune discussion sélectionnée",
+  "dms.noSelectionText": "Choisissez une discussion à gauche ou écrivez à un contact."
 }

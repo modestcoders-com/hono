@@ -476,6 +476,12 @@ async fn restart_subscription(app: tauri::AppHandle) {
         .kinds(vec![KIND_DM])
         .tag("p", vec![keys.public_hex()])
         .limit(200);
+    // Kommentare auf der eigenen Seite: kind 1 mit p-Tag auf mich. Beiträge aus
+    // Gruppen tragen zusätzlich ein h-Tag und werden dort einsortiert.
+    let comment_filter = Filter::new()
+        .kinds(vec![KIND_NOTE])
+        .tag("p", vec![keys.public_hex()])
+        .limit(300);
 
     let (tx, mut rx) = tokio::sync::mpsc::channel::<(String, Event)>(128);
 
@@ -491,7 +497,7 @@ async fn restart_subscription(app: tauri::AppHandle) {
 
     let subscriptions = nostr::pool::RelayPool::subscribe(
         relays,
-        vec![message_filter, group_filter, dm_filter],
+        vec![message_filter, group_filter, dm_filter, comment_filter],
         tx,
     );
 
@@ -647,8 +653,49 @@ fn store_nostr_event(app: &tauri::AppHandle, _relay: &str, event: &Event, keys: 
             is_new
         }
         KIND_NOTE => {
+            // Ohne h-Tag: Kommentar auf der eigenen Seite. Der e-Tag zeigt auf
+            // den Elternbeitrag; steht der in der persönlichen Seite, gehört
+            // der Kommentar dorthin – auch Antworten auf Kommentare.
             let Some(group) = event.first_tag("h") else {
-                return false;
+                let Some(parent_id) = event.first_tag("e") else {
+                    return false;
+                };
+                let Some(parent) = db::find_post_by_message_id(&conn, &parent_id)
+                    .ok()
+                    .flatten()
+                else {
+                    return false;
+                };
+                let is_personal = db::load_channel(&conn, parent.channel_id)
+                    .ok()
+                    .flatten()
+                    .map(|channel| channel.scope == "personal")
+                    .unwrap_or(false);
+                if !is_personal {
+                    return false;
+                }
+
+                let author = db::contact_name(&conn, &event.pubkey)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| event.pubkey[..12.min(event.pubkey.len())].to_string());
+                let comment = NewPost {
+                    channel_id: parent.channel_id,
+                    article_number: None,
+                    message_id: Some(event.id.clone()),
+                    subject: String::new(),
+                    author,
+                    author_address: event.pubkey.clone(),
+                    date: chrono::DateTime::from_timestamp(event.created_at as i64, 0)
+                        .map(|d| d.to_rfc3339())
+                        .unwrap_or_default(),
+                    body: event.content.clone(),
+                    headers: serde_json::to_string(&event.tags).ok(),
+                    in_reply_to: Some(parent_id),
+                    references: None,
+                    is_own: event.pubkey == keys.public_hex(),
+                };
+                return matches!(db::store_post(&conn, &comment), Ok(true));
             };
             // Auch abbestellte Kanäle nachschlagen: `hono-groups` ist
             // Infrastruktur für das Verzeichnis und darf nicht in der
@@ -1172,6 +1219,102 @@ async fn nostr_post_personal(app: tauri::AppHandle, body: String) -> Result<Stri
             is_own: true,
         };
         db::store_post(&conn, &post).map_err(|e| e.to_string())?;
+    }
+
+    let _ = app.emit("nostr:incoming", &event.id);
+    Ok(event.id)
+}
+
+/// Kommentiert einen Beitrag der eigenen Seite (oder einen Kommentar dazu).
+/// Veröffentlicht ein kind-1-Event mit e-Tag auf den Elternbeitrag und
+/// p-Tags auf dessen Autor und mich.
+#[tauri::command]
+async fn nostr_comment(
+    app: tauri::AppHandle,
+    post_id: i64,
+    body: String,
+) -> Result<String, String> {
+    require_transport(&app, "nostr")?;
+
+    let body = body.trim_end().to_string();
+    if body.trim().is_empty() {
+        return Err("Die Nachricht ist leer".into());
+    }
+
+    let keys = load_keys(&app).ok_or("Bitte zuerst eine Identität erzeugen")?;
+    let me = keys.public_hex();
+
+    let (channel_id, parent_message_id, parent_author) = {
+        let db_state = app.state::<DbState>();
+        let conn = db_state.conn.lock().map_err(|e| e.to_string())?;
+        let parent = db::find_post_by_id(&conn, post_id)
+            .map_err(|e| e.to_string())?
+            .ok_or("Beitrag nicht gefunden")?;
+        let channel = db::load_channel(&conn, parent.channel_id)
+            .map_err(|e| e.to_string())?
+            .ok_or("Kanal nicht gefunden")?;
+        if channel.scope != "personal" {
+            return Err("Kommentare gibt es nur auf der eigenen Seite".into());
+        }
+        let message_id = parent
+            .message_id
+            .clone()
+            .filter(|id| !id.is_empty())
+            .ok_or("Der Beitrag hat keine Kennung")?;
+        (channel.id, message_id, parent.author_address.clone())
+    };
+
+    let mut tags = vec![
+        vec!["e".to_string(), parent_message_id.clone()],
+        vec!["p".to_string(), me.clone()],
+    ];
+    if !parent_author.is_empty() && parent_author != me {
+        tags.push(vec!["p".to_string(), parent_author]);
+    }
+
+    let mut event = Event::draft(KIND_NOTE, tags, body.clone());
+    keys.sign(&mut event).map_err(|e| e.to_string())?;
+
+    let outcomes = nostr::pool::publish(&relays_for(&app, true), &event).await;
+    if outcomes.is_empty() {
+        return Err("Kein Relais zum Senden eingerichtet".into());
+    }
+    if !outcomes.iter().any(|o| o.ok) {
+        let reasons: Vec<String> = outcomes
+            .iter()
+            .map(|o| format!("{}: {}", o.relay, o.message))
+            .collect();
+        return Err(format!(
+            "Kein Relais hat den Kommentar angenommen – {}",
+            reasons.join("; ")
+        ));
+    }
+
+    {
+        let db_state = app.state::<DbState>();
+        let conn = db_state.conn.lock().map_err(|e| e.to_string())?;
+        let profile = db::load_profile(&conn).unwrap_or_default();
+        let comment = NewPost {
+            channel_id,
+            article_number: None,
+            message_id: Some(event.id.clone()),
+            subject: String::new(),
+            author: if profile.alias.trim().is_empty() {
+                "ich".into()
+            } else {
+                profile.alias
+            },
+            author_address: me,
+            date: chrono::DateTime::from_timestamp(event.created_at as i64, 0)
+                .map(|d| d.to_rfc3339())
+                .unwrap_or_default(),
+            body,
+            headers: serde_json::to_string(&event.tags).ok(),
+            in_reply_to: Some(parent_message_id),
+            references: None,
+            is_own: true,
+        };
+        db::store_post(&conn, &comment).map_err(|e| e.to_string())?;
     }
 
     let _ = app.emit("nostr:incoming", &event.id);
@@ -1747,6 +1890,7 @@ pub fn run() {
             db_get_transport,
             db_set_transport,
             nostr_post_personal,
+            nostr_comment,
             nostr_publish_profile,
             nostr_react,
             nostr_fetch_reactions,
