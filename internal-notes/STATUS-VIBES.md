@@ -1,27 +1,46 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-19 nachmittags, zuletzt: Home = eigene Seite, 5 Tabs)
+## ▶ Wiedereinstieg (Stand 2026-12-19 spät, zuletzt: Update-Checker, Bildkomprimierung)
 
-**Umgesetzt (committet):** Home ist jetzt die eigene Seite (Profilkopf mit Bearbeiten direkt
-dort inkl. Avatar, Composer, eigene Beiträge mit Kommentaren; News nur noch als Streifen).
-`Profil` ist aus den Einstellungen raus (`ProfileSettings.vue` gelöscht). Links fünf Tabs:
-Home, Kontakte (Buddy-Pages: Karte öffnet Personenseite mit „Nachricht schreiben“), Nachrichten
-(PM-Threads getrennt), Gruppen, Einstellungen. Home blendet die zweite Spalte aus.
+**Neu (committet):**
+- **Update-Checker:** Hamburger-Menü → „Nach Updates suchen“. Rust-Modul `update.rs` holt
+  `api.github.com/repos/modestcoders-com/hono/releases/latest` per HTTPS (tokio-rustls, kein
+  neues Crate), vergleicht die Version mit `0.4.0` und zeigt ein kleines Modal mit Version,
+  Release-Notizen und Link. Repository ist auf GitHub noch privat → 404 wird als freundliche
+  Meldung „Kein öffentliches Release gefunden“ angezeigt (live getestet).
+- **Bilder:** `lib/image.js` verkleinert per Canvas auf max. 320 px Kante, JPEG-Qualität
+  sinkt bis ≤ 15 KB (getestet: 900×600 → 320×213, 2,1 KB). Composer in Gruppen/DM
+  (`PostInput.vue`) und Home (`HomePage.vue`) haben einen Bild-Knopf, der `![Bild](data:…)`
+  an der Cursorposition einfügt. `markdown.js` rendert `![alt](…)` für data:image und https;
+  `.md-image` max. 360 px hoch. Popup/Layout bei Klick auf Bild ist bewusst noch offen.
+
+**Offen (19.12.):**
+1. Bild-Upload auf echter DB per Klick prüfen (Test im Browser: Komprimierung, Markdown-Ausgabe
+   und Knöpfe gesehen; Einfügen/Senden in echter App nicht per Klick).
+2. Reaktions-UI, Kommentare, Profil-Bearbeitung, NUC-Test mit aktuellem AppImage.
+3. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
+4. Roadmap: Hashtags, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
+5. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
+6. Update-Checker zeigt erst etwas, wenn auf GitHub ein Release veröffentlicht ist.
+
+## 2026-12-19 — Home = eigene Seite, 5 Tabs, Kommentare (committet)
+
+**Umgesetzt:** Home ist jetzt die eigene Seite (Profilkopf mit Bearbeiten direkt dort inkl.
+Avatar, Composer, eigene Beiträge mit Kommentaren; News nur noch als Streifen). `Profil` ist
+aus den Einstellungen raus (`ProfileSettings.vue` gelöscht). Links fünf Tabs: Home, Kontakte
+(Buddy-Pages: Karte öffnet Personenseite mit „Nachricht schreiben“), Nachrichten (PM-Threads
+getrennt), Gruppen, Einstellungen. Home blendet die zweite Spalte aus.
 
 **Kommentare auf der eigenen Seite:** `nostr_comment` (kind 1 mit `e` auf Elternbeitrag, `p`
 auf Autor + mich), `store_nostr_event` ordnet kind-1 ohne `h` per `e`-Elternbeitrag der
 persönlichen Seite zu (auch Antworten auf Kommentare). Abo `comment_filter` (#p = ich, kind 1).
 Kommentar-Antworten hängen am Wurzelbeitrag; UI zeigt sie eingerückt.
 
-**Offen (19.12.):**
-1. Kommentare/Profil-Bearbeitung auf echter DB per Klick prüfen (Browser-Test nur im
-   Memory-Modus: Edit → Save → Header zeigt Namen; 5 Tabs, leere Zustände gesehen).
-2. Reaktions-UI per Klick prüfen; NUC-Test mit aktuellem AppImage.
-3. Private Gruppen = nur ungelistet, nicht geheim. TOFU für Gruppen-IDs offen.
-4. Roadmap: Hashtags, Bildupload, URL-Vorschau, NIP-17, Keyring, NIP-02, MSIX, Android.
-5. `Tabs.vue`/`Headers.vue`/`Quickmenu.vue` sind toter Code.
-6. Profilname unbekannter Kommentatoren erst nach `nostr_fetch_profiles` (Gruppen-Chat
-   besuchen), nicht automatisch beim Kommentar-Eingang.
+Offen dazu:
+- Kommentare/Profil-Bearbeitung auf echter DB per Klick prüfen (Browser-Test nur im
+  Memory-Modus: Edit → Save → Header zeigt Namen; 5 Tabs, leere Zustände gesehen).
+- Profilname unbekannter Kommentatoren erst nach `nostr_fetch_profiles` (Gruppen-Chat
+  besuchen), nicht automatisch beim Kommentar-Eingang.
 
 ## 2026-12-19 — Verzeichnis-Speicherung, Ansichten, Reaktionen, eigener Kontakt
 

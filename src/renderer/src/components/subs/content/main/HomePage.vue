@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import Avatar from '../../../Avatar.vue'
 import MarkdownText from '../../../MarkdownText.vue'
 import { formatShort, t, tn } from '../../../../i18n/index.js'
+import { compressImage, imageMarkdown } from '../../../../lib/image.js'
 import { errorText } from '../../../../services/api.js'
 import {
   avatarFor,
@@ -107,6 +108,9 @@ async function openNews(channelId) {
 
 const text = ref('')
 const sending = ref(false)
+const homeTextarea = ref(null)
+const homeImageInput = ref(null)
+const processingImage = ref(false)
 
 const ownPosts = computed(() => {
   const list = session.personalPosts || []
@@ -151,6 +155,33 @@ function onEnter(event) {
   if (event.shiftKey) return
   event.preventDefault()
   send()
+}
+
+function pickHomeImage() {
+  homeImageInput.value?.click()
+}
+
+async function onHomeImageFile(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  processingImage.value = true
+  try {
+    const { dataUrl } = await compressImage(file)
+    const snippet = imageMarkdown(dataUrl)
+    const el = homeTextarea.value
+    const start = el?.selectionStart ?? text.value.length
+    const end = el?.selectionEnd ?? text.value.length
+    const before = text.value.slice(0, start)
+    const after = text.value.slice(end)
+    const lead = before && !before.endsWith('\n') ? '\n' : ''
+    const trail = after && !after.startsWith('\n') ? '\n' : ''
+    text.value = before + lead + snippet + trail + after
+  } catch (error) {
+    fail(error?.message || String(error))
+  } finally {
+    processingImage.value = false
+  }
 }
 
 // Kommentare: je Wurzelbeitrag ein Eingabefeld und optional ein Antwortziel.
@@ -309,7 +340,24 @@ onMounted(loadPersonal)
             <p>{{ t('home.noNostrText') }}</p>
           </div>
           <template v-else>
+            <button
+              type="button"
+              class="home-composer-image"
+              :title="t('input.image')"
+              :disabled="!session.nostr.hasIdentity || sending || processingImage"
+              @click="pickHomeImage"
+            >
+              <span class="icon icon-picture" />
+            </button>
+            <input
+              ref="homeImageInput"
+              type="file"
+              accept="image/*"
+              class="hidden-file"
+              @change="onHomeImageFile"
+            />
             <textarea
+              ref="homeTextarea"
               v-model="text"
               rows="3"
               :placeholder="t('home.placeholder')"

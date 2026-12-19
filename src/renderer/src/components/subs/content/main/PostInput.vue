@@ -1,9 +1,11 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { t } from '../../../../i18n/index.js'
+import { compressImage, imageMarkdown } from '../../../../lib/image.js'
 import {
   activeChannel,
   clearReplyTo,
+  fail,
   post,
   session,
 } from '../../../../stores/session.js'
@@ -12,6 +14,8 @@ const text = ref('')
 const focused = ref(false)
 const textarea = ref(null)
 const showTools = ref(true)
+const imageInput = ref(null)
+const processingImage = ref(false)
 
 const canSend = computed(
   () => text.value.trim().length > 0 && !!activeChannel.value && !session.busy,
@@ -70,6 +74,35 @@ function applyTool(tool) {
   else applyWrap(tool)
 }
 
+function pickImage() {
+  imageInput.value?.click()
+}
+
+async function onImageFile(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  processingImage.value = true
+  try {
+    const { dataUrl } = await compressImage(file)
+    const snippet = imageMarkdown(dataUrl)
+    const el = textarea.value
+    const start = el?.selectionStart ?? text.value.length
+    const end = el?.selectionEnd ?? text.value.length
+    const before = text.value.slice(0, start)
+    const after = text.value.slice(end)
+    const lead = before && !before.endsWith('\n') ? '\n' : ''
+    const trail = after && !after.startsWith('\n') ? '\n' : ''
+    text.value = before + lead + snippet + trail + after
+    const caret = before.length + lead.length + snippet.length + trail.length
+    await restore(caret, caret)
+  } catch (error) {
+    fail(error?.message || String(error))
+  } finally {
+    processingImage.value = false
+  }
+}
+
 async function send() {
   if (!canSend.value) return
   const body = text.value
@@ -113,6 +146,23 @@ function onEnter(event) {
           <span v-if="tool.label" class="md-tool-label" :class="tool.labelClass">{{ tool.label }}</span>
           <span v-else class="icon" :class="tool.icon" />
         </button>
+        <button
+          type="button"
+          class="md-tool"
+          :title="t('input.image')"
+          :disabled="!activeChannel || processingImage"
+          @mousedown.prevent
+          @click="pickImage"
+        >
+          <span class="icon icon-picture" />
+        </button>
+        <input
+          ref="imageInput"
+          type="file"
+          accept="image/*"
+          class="hidden-file"
+          @change="onImageFile"
+        />
       </div>
 
       <textarea

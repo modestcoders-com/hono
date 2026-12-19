@@ -301,5 +301,13 @@
   "dms.none": "没有聊天",
   "dms.noneText": "在“联系人”中打开某人并给他发消息。",
   "dms.noSelection": "未选择聊天",
-  "dms.noSelectionText": "在左侧选择一个聊天或给联系人发消息。"
+  "dms.noSelectionText": "在左侧选择一个聊天或给联系人发消息。",
+  "menu.update": "检查更新",
+  "update.title": "检查更新",
+  "update.checking": "正在向 GitHub 查询最新版本 …",
+  "update.available": "版本 {latest} 已可用（已安装：{current}）。",
+  "update.upToDate": "hono {current} 已是最新。",
+  "update.open": "打开版本 {latest}",
+  "update.close": "关闭",
+  "input.image": "插入图片"
 }

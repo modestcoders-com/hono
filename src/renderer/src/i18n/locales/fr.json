@@ -313,5 +313,13 @@
   "dms.none": "Aucune discussion",
   "dms.noneText": "Ouvrez une personne dans « Contacts » et écrivez-lui un message.",
   "dms.noSelection": "Aucune discussion sélectionnée",
-  "dms.noSelectionText": "Choisissez une discussion à gauche ou écrivez à un contact."
+  "dms.noSelectionText": "Choisissez une discussion à gauche ou écrivez à un contact.",
+  "menu.update": "Rechercher des mises à jour",
+  "update.title": "Vérification des mises à jour",
+  "update.checking": "Demande à GitHub la dernière version …",
+  "update.available": "La version {latest} est disponible (installée : {current}).",
+  "update.upToDate": "hono {current} est à jour.",
+  "update.open": "Ouvrir la version {latest}",
+  "update.close": "Fermer",
+  "input.image": "Insérer une image"
 }

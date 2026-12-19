@@ -307,5 +307,13 @@
   "dms.none": "No chats",
   "dms.noneText": "Open a person under “Contacts” and send them a message.",
   "dms.noSelection": "No chat selected",
-  "dms.noSelectionText": "Pick a chat on the left or message a contact."
+  "dms.noSelectionText": "Pick a chat on the left or message a contact.",
+  "menu.update": "Check for updates",
+  "update.title": "Update check",
+  "update.checking": "Asking GitHub for the latest version …",
+  "update.available": "Version {latest} is available (installed: {current}).",
+  "update.upToDate": "hono {current} is up to date.",
+  "update.open": "Open release {latest}",
+  "update.close": "Close",
+  "input.image": "Insert image"
 }

@@ -307,5 +307,13 @@
   "dms.none": "Keine Chats",
   "dms.noneText": "Öffne unter „Kontakte“ eine Person und schreibe ihr eine Nachricht.",
   "dms.noSelection": "Kein Chat gewählt",
-  "dms.noSelectionText": "Wähle links einen Chat oder schreibe einem Kontakt."
+  "dms.noSelectionText": "Wähle links einen Chat oder schreibe einem Kontakt.",
+  "menu.update": "Nach Updates suchen",
+  "update.title": "Update-Prüfung",
+  "update.checking": "Frage GitHub nach der neuesten Version …",
+  "update.available": "Version {latest} ist verfügbar (installiert: {current}).",
+  "update.upToDate": "hono {current} ist aktuell.",
+  "update.open": "Release {latest} öffnen",
+  "update.close": "Schließen",
+  "input.image": "Bild einfügen"
 }

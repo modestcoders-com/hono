@@ -307,5 +307,13 @@
   "dms.none": "Sin chats",
   "dms.noneText": "Abre una persona en «Contactos» y escríbele un mensaje.",
   "dms.noSelection": "Ningún chat seleccionado",
-  "dms.noSelectionText": "Elige un chat a la izquierda o escribe a un contacto."
+  "dms.noSelectionText": "Elige un chat a la izquierda o escribe a un contacto.",
+  "menu.update": "Buscar actualizaciones",
+  "update.title": "Comprobación de actualizaciones",
+  "update.checking": "Preguntando a GitHub por la última versión …",
+  "update.available": "La versión {latest} está disponible (instalada: {current}).",
+  "update.upToDate": "hono {current} está actualizado.",
+  "update.open": "Abrir versión {latest}",
+  "update.close": "Cerrar",
+  "input.image": "Insertar imagen"
 }

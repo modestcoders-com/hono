@@ -6,7 +6,8 @@
  * sicher, wenn sie über v-html eingefügt wird.
  *
  * Unterstützt: Überschriften, Absätze, Zeilenumbrüche, Fettschrift, Kursiv,
- * Durchgestrichen, Inline-Code, Codeblöcke, Zitate, Listen, Trennlinien, Links.
+ * Durchgestrichen, Inline-Code, Codeblöcke, Zitate, Listen, Trennlinien, Links,
+ * Bilder (data:-URL oder HTTPS).
  */
 
 const ESCAPES = {
@@ -22,10 +23,11 @@ export function escapeHtml(text) {
 }
 
 const SAFE_SCHEME = /^(https?:\/\/|mailto:)/i
+const SAFE_IMAGE = /^(data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+|https?:\/\/[^\s"'<>]+)$/i
 const PLACEHOLDER = '\u0000'
 
 /**
- * Innerhalb eines Absatzes: Code, Links, Fett, Kursiv, Durchgestrichen.
+ * Innerhalb eines Absatzes: Code, Bilder, Links, Fett, Kursiv, Durchgestrichen.
  * `text` ist zu diesem Zeitpunkt bereits escaped.
  */
 function inline(text) {
@@ -38,6 +40,13 @@ function inline(text) {
   let out = text
     // Inline-Code zuerst, damit Sternchen darin nicht als Formatierung gelten.
     .replace(/`([^`\n]+)`/g, (_, code) => protect(`<code>${code}</code>`))
+    // Bilder: eingebettetes data:-Bild oder HTTPS. Andere Quellen bleiben Text.
+    .replace(/!\[([^\]\n]*)\]\(([^()\s]+)\)/g, (match, alt, url) => {
+      if (!SAFE_IMAGE.test(url)) return match
+      return protect(
+        `<img class="md-image" src="${url}" alt="${alt || 'Bild'}" loading="lazy">`,
+      )
+    })
     // Markdown-Links; nur harmlose Schemata, kein javascript:
     .replace(/\[([^\]\n]+)\]\(([^()\s]+)\)/g, (match, label, url) => {
       if (!SAFE_SCHEME.test(url)) return match

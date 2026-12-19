@@ -319,5 +319,13 @@
   "dms.none": "Нет чатов",
   "dms.noneText": "Откройте человека в разделе «Контакты» и напишите ему сообщение.",
   "dms.noSelection": "Чат не выбран",
-  "dms.noSelectionText": "Выберите чат слева или напишите контакту."
+  "dms.noSelectionText": "Выберите чат слева или напишите контакту.",
+  "menu.update": "Проверить обновления",
+  "update.title": "Проверка обновлений",
+  "update.checking": "Запрос последней версии на GitHub …",
+  "update.available": "Доступна версия {latest} (установлена: {current}).",
+  "update.upToDate": "hono {current} обновлена.",
+  "update.open": "Открыть релиз {latest}",
+  "update.close": "Закрыть",
+  "input.image": "Вставить изображение"
 }

@@ -3,6 +3,7 @@ pub mod db;
 mod nntp;
 pub mod nostr;
 mod sync;
+mod update;
 
 #[cfg(test)]
 mod test_support;
@@ -297,6 +298,12 @@ async fn nntp_post(
 #[tauri::command]
 fn app_quit(app: tauri::AppHandle) {
     app.exit(0);
+}
+
+/// Fragt die GitHub-Releases-API nach der neuesten Version.
+#[tauri::command]
+async fn check_update() -> Result<update::UpdateInfo, String> {
+    update::check().await
 }
 
 
@@ -1873,6 +1880,7 @@ pub fn run() {
             nntp_sync_channel,
             nntp_post,
             app_quit,
+            check_update,
             nostr_status,
             nostr_generate_identity,
             nostr_import_identity,
