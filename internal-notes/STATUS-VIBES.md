@@ -1,8 +1,24 @@
 # STATUS — HONO
 
-## ▶ Wiedereinstieg (Stand 2026-12-19 spät, zuletzt: Update-Checker, Bildkomprimierung)
+## ▶ Wiedereinstieg (Stand 2026-12-19 nachts, zuletzt: READMEs, Release-Workflow)
 
-**Neu (committet):**
+**Vor dem Öffentlich-Schalten erledigt:**
+- Alle sechs READMEs neu geschrieben auf den aktuellen Stand (Schema v7, fünf Bereiche,
+  Kommentare, Bilder, Update-Checker, ehrliche Grenzen, Build-Abschnitt). `README_ES.md`
+  war zuvor versehentlich eine Kopie der französischen Fassung.
+- `.github/workflows/release.yml`: Tag `v*` → baut auf ubuntu-22.04, windows-latest,
+  macos-latest (x86_64 + aarch64), läuft `cargo test` und legt per tauri-action ein
+  **Entwurf**-Release an. Veröffentlichen bleibt Handarbeit.
+- `npx tauri build --bundles deb,rpm` lokal geprüft: baut
+  `bundle/deb/hono_0.4.0_amd64.deb` und `bundle/rpm/hono-0.4.0-1.x86_64.rpm`.
+
+**Als Nächstes (Nutzer):** Repo public, Tag `v0.4.0` pushen (löst Workflow aus), Entwurf
+prüfen und veröffentlichen; danach testet der Nutzer auf allen Rechnern (Bilder, DMs,
+Kommentare) und Wén aktualisiert die Website.
+
+## 2026-12-19 spät — Update-Checker, Bildkomprimierung (committet)
+
+**Neu:**
 - **Update-Checker:** Hamburger-Menü → „Nach Updates suchen“. Rust-Modul `update.rs` holt
   `api.github.com/repos/modestcoders-com/hono/releases/latest` per HTTPS (tokio-rustls, kein
   neues Crate), vergleicht die Version mit `0.4.0` und zeigt ein kleines Modal mit Version,

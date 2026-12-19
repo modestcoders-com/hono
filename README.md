@@ -13,7 +13,36 @@ Zwei Transporte, eine Oberfläche:
 | Usenet (NNTP) | Newsgroups, Abo aus dem Server-Verzeichnis | Server-Login, Absender = Mail |
 | Nostr | eigene Gruppen über `h`-Tag, Gruppen-Metadaten als kind 30000 | Schlüsselpaar (npub/nsec), Relais-Liste |
 
-Persistenz lokal in SQLite. Nachrichten liegen nicht auf einem fremden Server.
+Immer ist nur ein Transport aktiv; umgeschaltet wird in den Einstellungen. Persistenz
+lokal in SQLite. Nachrichten liegen nicht auf einem fremden Server.
+
+## Was hono kann
+
+Fünf Bereiche in der linken Leiste:
+
+| Bereich | Inhalt |
+|---|---|
+| **Home** | eigene Seite: Profilkopf (Bearbeiten direkt dort), Composer, eigene Beiträge mit Kommentaren |
+| **Kontakte** | Menschen, die in eigenen Gruppen oder Direktnachrichten geschrieben haben; Klick öffnet ihre Seite mit „Nachricht schreiben“ |
+| **Nachrichten** | Direktnachrichten (NIP-04), ein Gespräch je Gegenüber |
+| **Gruppen** | abonnierte Gruppen, neue Gruppen (öffentlich im Verzeichnis oder privat), Verzeichnis unter „Öffentliche Gruppen“ |
+| **Einstellungen** | Transport, Nostr-Identität, Relais, Hinweis-Schlüssel, Usenet-Server, Blockliste, Darstellung |
+
+- Neue Gruppen bekommen eine ID aus Anzeigename plus acht Zufallszeichen
+  (`hono-welcome-k3m9p2q7`); die ID lässt sich auch selbst festlegen.
+- Öffentliche Gruppen stehen im Verzeichnis `hono-groups`; die Hinweise der App im Kanal
+  `hono-announce` (auf Wunsch auf einen Schlüssel gefiltert).
+- Reaktionen (kind 7, eine je Person und Beitrag) und Kommentare auf der eigenen Seite.
+- Bilder: im Composer ausgewählt, auf 320 px verkleinert und als JPEG unter etwa 15 KB in
+  den Beitrag eingebettet (`data:`-URL).
+- Markdown-Renderer ohne Abhängigkeit; Oberfläche in de/en/fr/ru/es/zh-Hans.
+- Tray: Schließen und Minimieren legen hono ins Tray, „Beenden“ liegt im Tray-Menü.
+- Update-Prüfung über die GitHub-Releases (Menü oben links → „Nach Updates suchen“).
+
+**Ehrliche Grenzen:** „private“ Gruppen sind nur ungelistet, nicht geheim — wer die ID
+kennt, kann mitlesen. NIP-04 verschlüsselt den Inhalt von Direktnachrichten, nicht die
+Metadaten (wer mit wem). `nsec` und das Usenet-Passwort liegen derzeit im Klartext in
+SQLite; der OS-Keyring steht noch aus.
 
 ## Stack
 
@@ -23,7 +52,7 @@ Persistenz lokal in SQLite. Nachrichten liegen nicht auf einem fremden Server.
 | Backend | Rust: SQLite (`rusqlite`), NNTP-Client, Nostr (secp256k1, tokio-tungstenite) |
 | Frontend | Vue 3 (Composition API), Vite 6, Photon-CSS, eigener Markdown-Renderer |
 | Sprachen | Deutsch, Englisch, Französisch, Russisch, Spanisch, Chinesisch (vereinfacht) |
-| Persistenz | SQLite in `app_data_dir()/database/core.db`, Schema v4 mit Migration |
+| Persistenz | SQLite in `app_data_dir()/database/core.db`, Schema v7 mit Migration |
 
 ## Entwicklung
 
@@ -107,9 +136,26 @@ internal-notes/dev/build-appimage.sh
 ```
 
 Ergebnis: `src-tauri/target/release/bundle/appimage/hono_<version>_amd64.AppImage`.
-Das Skript holt fehlende Werkzeuge ohne Root nach `~/opt/` und baut bei fehlendem
-GTK-Plugin ohne Bibliotheken weiter — dann muss GTK 3 und WebKitGTK auf dem
-Zielsystem vorhanden sein.
+Das Skript holt fehlende Werkzeuge ohne Root nach `~/opt/`. Bewusst **nicht**
+gebündelt werden GTK und WebKitGTK: die WebKit-Hilfsprozesse startet der UI-Prozess
+immer vom System, UI und Helfer müssen also aus demselben Systempaket kommen —
+deshalb braucht das AppImage GTK 3 und WebKitGTK 4.1 auf dem Zielsystem.
+
+### deb und rpm
+
+```bash
+npx tauri build --bundles deb,rpm
+```
+
+Ergebnis unter `src-tauri/target/release/bundle/deb/` und `.../rpm/`. Braucht `dpkg`
+bzw. `rpmbuild` auf dem Bausystem.
+
+### Releases (GitHub Actions)
+
+Ein Tag `v*` (z. B. `v0.4.0`) löst `.github/workflows/release.yml` aus: GitHub baut
+Windows-, macOS- und Linux-Pakete und legt sie als Entwurf-Release an (AppImage, deb,
+rpm, NSIS, MSI, DMG). Nach dem Prüfen veröffentlichen — ab dann meldet der Update-Checker
+in hono neue Versionen.
 
 ## Struktur
 
